@@ -1,5 +1,5 @@
 import { useTheme } from "@/context/theme-context";
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { useState } from "react";
 import { Text, TextInput, TextInputProps, TouchableOpacity, View } from "react-native";
 
@@ -16,50 +16,55 @@ export default function Input({
     onChangeText,
     error = '',
     disabled = false,
+    ...rest
 }: InputProps) {
     const [isFocused, setIsFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const { currentTheme } = useTheme();
+    const isDark = currentTheme === 'dark';
 
     const isPasswordField = secureTextEntry;
 
     return (
         <View className="w-full mb-4">
-            <View className="relative">
+            <View className="relative justify-center">
                 <TextInput
-                    className={`w-full h-12 border rounded-lg px-3 pr-10 mb-1 ${currentTheme === 'dark' ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'
-                        } ${isFocused ? 'border-primary' : currentTheme === 'dark' ? 'border-gray-600' : 'border-gray-300'
-                        } ${error ? 'border-red-500' : ''} ${disabled ? 'opacity-50' : ''}`}
+                    {...rest}
+                    className={`w-full h-14 border rounded-xl px-4 text-base
+                        ${isPasswordField ? 'pr-12' : 'pr-4'}
+                        ${isDark ? 'bg-gray-800 text-white border-gray-700' : 'bg-gray-50 text-gray-900 border-gray-200'}
+                        ${isFocused ? 'border-emerald-600 bg-white dark:bg-gray-900' : ''}
+                        ${error ? 'border-red-500' : ''} 
+                        ${disabled ? 'opacity-50' : ''}
+                    `}
                     value={value}
                     placeholder={placeholder}
-                    placeholderTextColor={currentTheme === 'dark' ? "gray" : "#9CA3AF"}
+                    placeholderTextColor={isDark ? "#9CA3AF" : "#9CA3AF"}
                     keyboardType={keyboardType}
                     secureTextEntry={isPasswordField && !showPassword}
                     onChangeText={disabled ? undefined : onChangeText}
                     onFocus={() => !disabled && setIsFocused(true)}
                     onBlur={() => !disabled && setIsFocused(false)}
-                    editable={!disabled}  // désactive la saisie
+                    editable={!disabled}
                 />
 
                 {isPasswordField && (
                     <TouchableOpacity
                         onPress={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-3"
+                        className="absolute right-0 h-full px-4 justify-center"
+                        disabled={disabled}
                     >
                         <Feather
-                            name={!showPassword ? 'eye-off' : 'eye'}
+                            name={showPassword ? 'eye-off' : 'eye'}
                             size={20}
-                            color={currentTheme === 'dark' ? '#ccc' : '#555'}
+                            color={isDark ? '#9CA3AF' : '#6B7280'}
                         />
                     </TouchableOpacity>
                 )}
             </View>
 
             {!!error && (
-                <View className="flex-row items-center space-x-2">
-                    <Ionicons name="warning-outline" className="mr-2" size={14} color="red" />
-                    <Text className="text-left text-red-500 text-sm">{error}</Text>
-                </View>
+                <Text className="text-red-500 text-sm mt-1.5 ml-1 font-medium">{error}</Text>
             )}
         </View>
     );

@@ -1,17 +1,28 @@
+import { SessionProvider } from "@/context/auth-context";
+import { ThemeProvider } from "@/context/theme-context";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { MotiView } from "moti";
 import React, { JSX, useEffect, useState } from "react";
 import "react-native-reanimated";
 
-import { SessionProvider } from "@/context/auth-context";
-import { ThemeProvider } from "@/context/theme-context";
-
 import "../../global.css";
 
-// Empêche la fermeture automatique du splash
+// Empêche la fermeture automatique du splash screen
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Composant intermédiaire pour accéder au ThemeContext
+ * Il gère l'affichage des écrans et la couleur de la StatusBar
+ */
+function AppContent() {
+  return (
+    <>
+      <Slot />
+      <StatusBar style={'light'} />
+    </>
+  );
+}
 
 export default function RootLayout(): JSX.Element | null {
   const [fontsLoaded] = useFonts({
@@ -22,11 +33,10 @@ export default function RootLayout(): JSX.Element | null {
 
   useEffect(() => {
     if (fontsLoaded) {
-      // Petit délai pour permettre à la transition d'être visible
       setTimeout(async () => {
         await SplashScreen.hideAsync();
         setIsReady(true);
-      }, 300); // facultatif, améliore la fluidité visuelle
+      }, 300);
     }
   }, [fontsLoaded]);
 
@@ -35,16 +45,7 @@ export default function RootLayout(): JSX.Element | null {
   return (
     <SessionProvider>
       <ThemeProvider>
-        {/* Animation d'entrée */}
-        <MotiView
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: "timing", duration: 600 }}
-          style={{ flex: 1 }}
-        >
-          <Slot />
-          <StatusBar style="auto" />
-        </MotiView>
+        <AppContent />
       </ThemeProvider>
     </SessionProvider>
   );

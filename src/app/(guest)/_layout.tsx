@@ -1,5 +1,5 @@
 import { useSession } from "@/context/auth-context";
-import { Stack } from "expo-router";
+import { Redirect, Stack } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
 
 export default function GuestLayout() {
@@ -15,7 +15,7 @@ export default function GuestLayout() {
     }
 
     if (session) {
-        // return <Redirect href="/(app)/(tabs)" />
+        return <Redirect href="/" />
     }
 
     return (

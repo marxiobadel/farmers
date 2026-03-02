@@ -3,6 +3,7 @@ import Input from "@/components/core/input";
 import axiosInstance from "@/config/axios-config";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
+import { Feather } from '@expo/vector-icons';
 import axios from "axios";
 import { Link } from "expo-router";
 import { useState } from "react";
@@ -16,6 +17,9 @@ export default function Login() {
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    
+    // UI Inline Errors
+    const [errors, setErrors] = useState({ email: '', password: '' });
 
     const validateEmail = (email: string) => {
         const regex = /\S+@\S+\.\S+/;
@@ -23,17 +27,29 @@ export default function Login() {
     };
 
     const authentication = () => {
-        if (!email || !password) {
-            alert('Veuillez remplir tous les champs.');
-            return;
+        // Reset errors
+        setErrors({ email: '', password: '' });
+        let isValid = true;
+        let newErrors = { email: '', password: '' };
+
+        if (!email) {
+            newErrors.email = 'Veuillez entrer votre adresse email.';
+            isValid = false;
+        } else if (!validateEmail(email)) {
+            newErrors.email = 'Veuillez entrer une adresse email valide.';
+            isValid = false;
         }
 
-        if (!validateEmail(email)) {
-            alert('Veuillez entrer une adresse email valide.');
-            return;
+        if (!password) {
+            newErrors.password = 'Veuillez entrer votre mot de passe.';
+            isValid = false;
         }
 
-        handleLogin();
+        setErrors(newErrors);
+
+        if (isValid) {
+            handleLogin();
+        }
     }
 
     const handleLogin = async () => {
@@ -41,27 +57,20 @@ export default function Login() {
 
         try {
             const response = await axiosInstance.post('login', { email, password });
-            
             await signIn(response.data.token, response.data.user);
-            // router.replace('/(app)/(tabs)');
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 const status = error.response?.status;
                 const responseData = error.response?.data;
 
-                console.log("Erreur prod:", { status, responseData });
-
                 if (responseData?.errors) {
-                    Alert.alert("Erreur", "Informations invalides.");
+                    Alert.alert("Erreur", "Informations de connexion invalides.");
                 } else if (typeof responseData?.message === "string") {
                     Alert.alert("Erreur", responseData.message);
-                } else if (typeof responseData === "string") {
-                    Alert.alert("Erreur", responseData);
                 } else {
                     Alert.alert('Erreur', `Erreur inattendue. Code: ${status}`);
                 }
             } else {
-                console.error("Erreur non Axios :", error);
                 Alert.alert('Erreur', 'Impossible de se connecter au serveur.');
             }
         } finally {
@@ -69,68 +78,86 @@ export default function Login() {
         }
     }
 
+    const isDark = currentTheme === 'dark';
+
     return (
-        <SafeAreaView edges={["bottom"]} className={`flex-1 ${currentTheme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 style={{ flex: 1 }}
-                keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+                keyboardVerticalOffset={Platform.OS === "ios" ? 50 : 0}
             >
                 <ScrollView
                     keyboardShouldPersistTaps='handled'
-                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-                    className="px-5 pb-5"
+                    contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, justifyContent: 'center' }}
                 >
-                    
+                    {/* Header Section */}
+                    <View className="items-center mb-10 mt-8">
+                        <View className="w-20 h-20 bg-emerald-100 dark:bg-emerald-900/30 rounded-3xl items-center justify-center mb-6 shadow-sm">
+                            <Feather name="sun" size={40} color="#059669" />
+                        </View>
+                        <Text className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                            Bon retour !
+                        </Text>
+                        <Text className={`text-base text-center ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                            Connectez-vous pour gérer votre ferme
+                        </Text>
+                    </View>
 
-                    <Text className="text-2xl font-bold text-center text-gray-800 mb-2">Connexion</Text>
-
-                    {/* Email Input */}
-                    <View className="flex-row items-center my-4">
+                    {/* Form Section */}
+                    <View className="space-y-1">
                         <Input
                             autoCapitalize="none"
                             returnKeyType="next"
                             autoCorrect={false}
                             value={email}
-                            onChangeText={setEmail}
-                            placeholder="E-mail"
-                            className="flex-1 text-base py-2"
+                            onChangeText={(text) => {
+                                setEmail(text);
+                                setErrors(prev => ({ ...prev, email: '' }));
+                            }}
+                            placeholder="Adresse e-mail"
                             keyboardType="email-address"
                             disabled={loading}
+                            error={errors.email}
                         />
-                    </View>
 
-                    {/* Password Input */}
-                    <View className="flex-row items-center justify-between mb-4">
                         <Input
                             value={password}
-                            onChangeText={setPassword}
+                            onChangeText={(text) => {
+                                setPassword(text);
+                                setErrors(prev => ({ ...prev, password: '' }));
+                            }}
                             placeholder="Mot de passe"
-                            className="flex-1 text-base py-2"
                             secureTextEntry
                             disabled={loading}
+                            error={errors.password}
                         />
                     </View>
 
-                    <View className="items-end mb-4">
-                        <Link href="/" className="text-base font-semibold text-gray-800">Mot de passe oublié ?</Link>
+                    {/* Forgot Password */}
+                    <View className="flex-row justify-end mb-8 mt-1">
+                        <Link href="/" className="text-sm font-semibold text-emerald-600 dark:text-emerald-500">
+                            Mot de passe oublié ?
+                        </Link>
                     </View>
 
+                    {/* Submit Button */}
                     <Button
-                        className="w-full bg-primary mb-4"
+                        title="Se connecter"
                         onPress={authentication}
                         disabled={loading}
                         loading={loading}
                         variant="primary"
-                    >
-                        <View className="flex-row items-center justify-center">
-                            <Text className="text-white text-center">Se connecter</Text>
-                        </View>
-                    </Button>
+                    />
 
-                    <View className="flex-row justify-center mt-5">
-                        <Text className="text-base">Nouveau sur l'appli ?</Text>
-                        <Link href={"/"} className="text-gray-800 font-bold text-secondary ml-2">Inscrivez-vous</Link>
+                    {/* Footer */}
+                    <View className="flex-row justify-center mt-10 mb-8">
+                        <Text className={`text-base ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                            Nouveau sur l'appli ?{' '}
+                        </Text>
+                        <Link href={"/"} className="text-base font-bold text-emerald-600 dark:text-emerald-500">
+                            Inscrivez-vous
+                        </Link>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
