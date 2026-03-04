@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { router } from 'expo-router';
 import * as SecureStorage from 'expo-secure-store';
 import { API_BASE_URL } from './env';
 
@@ -32,7 +33,7 @@ axiosInstance.interceptors.response.use(
         if (error.response && error.response.status === 401) {
             await SecureStorage.deleteItemAsync('session');
 
-            // router.replace('/login');
+            router.replace('/login');
         }
         return Promise.reject(error);
     }

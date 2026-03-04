@@ -35,9 +35,10 @@ export default function AppLayout() {
                 backgroundColor: colors.gray[50], 
             },
             animation: "slide_from_right",
-            headerTitleAlign: "center"
+            headerTitleAlign: "center",
+            headerShown: false,
         }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" />
             <Stack.Screen name="buildings/index" options={{ title: "Gérer les bâtiments" }} />
         </Stack>
     );

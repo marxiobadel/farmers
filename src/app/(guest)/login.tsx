@@ -1,8 +1,7 @@
 import Button from "@/components/core/button";
 import Input from "@/components/core/input";
-import axiosInstance from "@/config/axios-config";
-import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
+import { useLogin } from "@/hooks/api/use-auth";
 import { Feather } from '@expo/vector-icons';
 import axios from "axios";
 import { Link } from "expo-router";
@@ -11,13 +10,13 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "r
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
-    const { signIn } = useSession();
     const { currentTheme } = useTheme();
-    const [loading, setLoading] = useState(false);
+
+    const { mutateAsync: loginMutation, isPending } = useLogin();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    
+
     // UI Inline Errors
     const [errors, setErrors] = useState({ email: '', password: '' });
 
@@ -53,28 +52,19 @@ export default function Login() {
     }
 
     const handleLogin = async () => {
-        setLoading(true);
-
         try {
-            const response = await axiosInstance.post('login', { email, password });
-            await signIn(response.data.token, response.data.user);
+            await loginMutation({ email, password });
         } catch (error) {
             if (axios.isAxiosError(error)) {
-                const status = error.response?.status;
                 const responseData = error.response?.data;
-
-                if (responseData?.errors) {
-                    Alert.alert("Erreur", "Informations de connexion invalides.");
-                } else if (typeof responseData?.message === "string") {
-                    Alert.alert("Erreur", responseData.message);
+                if (responseData?.errors || typeof responseData?.message === "string") {
+                    Alert.alert("Erreur", responseData?.message || "Informations invalides.");
                 } else {
-                    Alert.alert('Erreur', `Erreur inattendue. Code: ${status}`);
+                    Alert.alert('Erreur', `Erreur inattendue.`);
                 }
             } else {
                 Alert.alert('Erreur', 'Impossible de se connecter au serveur.');
             }
-        } finally {
-            setLoading(false);
         }
     }
 
@@ -117,7 +107,7 @@ export default function Login() {
                             }}
                             placeholder="Adresse e-mail"
                             keyboardType="email-address"
-                            disabled={loading}
+                            disabled={isPending}
                             error={errors.email}
                         />
 
@@ -129,7 +119,7 @@ export default function Login() {
                             }}
                             placeholder="Mot de passe"
                             secureTextEntry
-                            disabled={loading}
+                            disabled={isPending}
                             error={errors.password}
                         />
                     </View>
@@ -145,8 +135,8 @@ export default function Login() {
                     <Button
                         title="Se connecter"
                         onPress={authentication}
-                        disabled={loading}
-                        loading={loading}
+                        disabled={isPending}
+                        loading={isPending}
                         variant="primary"
                     />
 

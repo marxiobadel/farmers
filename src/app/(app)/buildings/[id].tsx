@@ -1,7 +1,7 @@
 import Button from "@/components/core/button";
 import Input from "@/components/core/input";
 import axiosInstance from "@/config/axios-config";
-import { calculateCurrentAge, formatDateForDisplay } from "@/constants/utils";
+import { calculateCurrentAge, formatDate, formatDateForDisplay } from "@/constants/utils";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { Batch, Breed } from "@/types";
@@ -225,8 +225,6 @@ export default function BuildingDetailsScreen() {
 
     return (
         <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-            <Stack.Screen options={{ headerShown: false }} />
-
             {/* HEADER PROFESSIONNEL */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">
@@ -519,7 +517,7 @@ function BatchRowCard({ batch, index, isDark, onEdit, onDelete }: { batch: Batch
 
                 {/* BARRE INFÉRIEURE : POPULATION */}
                 <View className="flex-row mt-3 pt-3 border-t items-center justify-between border-gray-100 dark:border-gray-700">
-                    <Text className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Date: {batch.start_date ? new Date(batch.start_date).toDateString() : 'N/A'}</Text>
+                    <Text className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Date: {batch.start_date ? formatDate(batch.start_date) : 'N/A'}</Text>
                     <View className="flex-row items-center">
                         <Text className={`text-sm font-bold ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{batch.current_quantity ?? batch.initial_quantity}</Text>
                         <Text className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}> / {batch.initial_quantity} vivants</Text>

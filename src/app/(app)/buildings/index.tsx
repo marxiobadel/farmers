@@ -6,7 +6,7 @@ import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { Building } from "@/types";
 import { Feather } from '@expo/vector-icons';
-import { RelativePathString, router, Stack } from "expo-router";
+import { RelativePathString, router } from "expo-router";
 import { MotiView } from "moti";
 import React, { useMemo, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
@@ -223,8 +223,6 @@ export default function Index() {
 
     return (
         <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-            <Stack.Screen options={{ headerShown: false }} />
-
             {/* HEADER */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">

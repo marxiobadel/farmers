@@ -77,7 +77,7 @@ export interface Batch {
     total_mortality: number;
     total_feed_consumed: number;
     total_water_consumed: number;
-    status: string;
+    status: 'active' | 'inactive';
     created_at: string;
     updated_at: string;
 }

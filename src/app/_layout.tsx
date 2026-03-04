@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { JSX, useEffect, useState } from "react";
 import "react-native-reanimated";
 
+import { QueryProvider } from "@/providers/query-provider";
 import "../../global.css";
 
 // Empêche la fermeture automatique du splash screen
@@ -43,10 +44,12 @@ export default function RootLayout(): JSX.Element | null {
   if (!fontsLoaded || !isReady) return null;
 
   return (
-    <SessionProvider>
-      <ThemeProvider>
-        <AppContent />
-      </ThemeProvider>
-    </SessionProvider>
+    <QueryProvider>
+      <SessionProvider>
+        <ThemeProvider>
+          <AppContent />
+        </ThemeProvider>
+      </SessionProvider>
+    </QueryProvider>
   );
 }
