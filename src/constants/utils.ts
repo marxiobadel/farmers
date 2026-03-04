@@ -3,6 +3,12 @@ import { Alert } from "react-native";
 
 export const PRIMARY_COLOR = "#075a21"; 
 
+export const FARMING_TYPES = [
+    { value: 'layer', label: 'Poules Pondeuses' },
+    { value: 'broiler', label: 'Poulets de chair' },
+    { value: 'pig', label: 'Porcs' },
+];
+
 export function currencyFormatter(
     amount: number,
     currency: string = 'XAF',
@@ -48,4 +54,50 @@ export const showAlertAndRedirect = (title: string, message: string, route: Rout
         ],
         { cancelable: false }
     );
+};
+
+export const formatName = (name: string): string => {
+    if (!name) return '';
+
+    // Séparer les mots et filtrer les vides
+    const words = name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    if (words.length === 1) {
+        // Un seul mot : première lettre en majuscule
+        return words[0][0].toUpperCase() + words[0].slice(1).toLowerCase();
+    }
+
+    // Deux mots max
+    const firstWord = words[0][0].toUpperCase() + '.';
+    const secondWord = words[1][0].toUpperCase() + words[1].slice(1).toLowerCase();
+
+    return `${firstWord} ${secondWord}`;
+};
+
+export const calculateCurrentAge = (startDateString: string, initialAge: number) => {
+    if (!startDateString) return initialAge || 0;
+    
+    const start = new Date(startDateString);
+    const now = new Date();
+    
+    // On remet les heures à zéro pour comparer des jours entiers
+    start.setHours(0, 0, 0, 0);
+    now.setHours(0, 0, 0, 0);
+    
+    const diffInMs = now.getTime() - start.getTime();
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+    
+    // Si la date d'arrivée est dans le futur, on ne rajoute pas de jours négatifs
+    return (initialAge || 0) + Math.max(0, diffInDays);
+};
+
+export const formatDateForDisplay = (dateString: string) => {
+    if (!dateString) return "Sélectionner une date";
+    const parts = dateString.split('-');
+    if (parts.length !== 3) return dateString;
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
 };

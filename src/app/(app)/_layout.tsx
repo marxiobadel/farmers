@@ -38,6 +38,7 @@ export default function AppLayout() {
             headerTitleAlign: "center"
         }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="buildings/index" options={{ title: "Gérer les bâtiments" }} />
         </Stack>
     );
 }

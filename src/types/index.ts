@@ -24,7 +24,7 @@ export type User = {
     email_verified_at: string | null;
     is_active: boolean;
     two_factor_enabled?: boolean;
-    site?: Site;
+    site: Site;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;
@@ -70,6 +70,7 @@ export interface Batch {
     building: Building;
     breed: Breed;
     weighingSessions: WeighingSession[];
+    dailyRecords: DailyRecord[];
     current_average_weight: number;
     current_uniformity: number;
     current_cv: number;
