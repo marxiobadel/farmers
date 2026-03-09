@@ -8,7 +8,7 @@ import { Batch, Breed } from "@/types";
 import { Feather } from '@expo/vector-icons';
 import { RelativePathString, Stack, router, useLocalSearchParams } from "expo-router";
 import { MotiView } from "moti";
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -224,7 +224,7 @@ export default function BuildingDetailsScreen() {
     const sortedBatches = building.batches ? [...building.batches].sort((a, b) => b.id - a.id) : [];
 
     return (
-        <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
             {/* HEADER PROFESSIONNEL */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">

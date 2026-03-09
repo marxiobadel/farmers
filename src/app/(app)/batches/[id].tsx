@@ -90,7 +90,7 @@ const RecordsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: boo
                 className={`mt-4 mb-8 flex-row items-center justify-center p-4 rounded-xl border ${isDark ? 'border-blue-900/30 bg-blue-900/10' : 'border-blue-100 bg-blue-50'}`}
             >
                 <Text className={`font-semibold mr-2 ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
-                    Voir les {batch?.dailyRecords?.length} relevés
+                    Voir les relevés
                 </Text>
                 <Feather name="arrow-right" size={18} color={isDark ? '#60A5FA' : '#2563EB'} />
             </TouchableOpacity>
@@ -196,7 +196,7 @@ const WeighingsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: b
                 className={`mt-4 mb-8 flex-row items-center justify-center p-4 rounded-xl border ${isDark ? 'border-emerald-900/30 bg-emerald-900/10' : 'border-emerald-100 bg-emerald-50'}`}
             >
                 <Text className={`font-semibold mr-2 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                    Voir les {weighingSessions.length} pesées
+                    Voir les pesées
                 </Text>
                 <Feather name="arrow-right" size={18} color={isDark ? '#34D399' : '#059669'} />
             </TouchableOpacity>
@@ -315,8 +315,8 @@ export default function BatchDetails() {
             {batch.status == 'active' && (
                 <View className={`px-5 py-4 border-t ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'}`}>
                     <View className="flex-row gap-x-3">
-                        <Button title="Nouveau relevé" variant="secondary" className="flex-1" onPress={() => { }} />
-                        <Button title="Nouvelle pesée" variant="primary" className="flex-1" onPress={() => { }} />
+                        <Button title="Nouveau relevé" variant="secondary" className="flex-1" onPress={() => router.push(`/batches/${id}/records/create` as RelativePathString)} />
+                        <Button title="Nouvelle pesée" variant="primary" className="flex-1" onPress={() => router.push(`/batches/${id}/weighings/create` as RelativePathString)} />
                     </View>
                 </View>
             )}
