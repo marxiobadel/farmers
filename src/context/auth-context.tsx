@@ -3,7 +3,7 @@ import { useStorageState } from "@/hooks/use-storage-state";
 import { AuthContextType, User } from "@/types";
 import axios from "axios";
 import { router } from "expo-router";
-import { createContext, PropsWithChildren, useContext, useEffect } from "react";
+import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo } from "react";
 
 const AuthContext = createContext<AuthContextType>({
     signIn: () => null,
@@ -30,25 +30,20 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const [[isLoading, session], setSession] = useStorageState('session');
     const [[, user], setUser] = useStorageState('user');
 
-    const updateUser = async (userData: any) => {
-        await setUser(userData);
-    };
-
     const handleSignOut = async () => {
         try {
             if (session) {
                 await axiosInstance.post('logout', null, {
-                    headers: {
-                        Authorization: `Bearer ${session}`
-                    }
+                    headers: { Authorization: `Bearer ${session}` }
                 });
-
-                setSession(null);
-                setUser(null);
-                router.replace('/login');
             }
         } catch (error) {
             console.error('Logout error:', error);
+        } finally {
+            // This ensures the user is logged out locally even if the network fails
+            setSession(null);
+            setUser(null);
+            router.replace('/login');
         }
     };
 
@@ -80,27 +75,26 @@ export function SessionProvider({ children }: PropsWithChildren) {
         }
     }, [session]);
 
-    const parsedUser = user ? (() => {
+    const parsedUser = useMemo(() => {
+        if (!user) return null;
         try {
             return JSON.parse(user);
         } catch (error) {
             console.log('Failed to parse user data:', error);
             return null;
         }
-    })() : null;
+    }, [user]);
 
-    const handleUpdateUser = async (userData: any) => {
+    const handleUpdateUser = useCallback(async (userData: any) => {
         try {
-            const userString = JSON.stringify(userData);
-
-            updateUser(userString)
+            await setUser(JSON.stringify(userData));
         } catch (error) {
             console.error('Failed to update user:', error);
             throw error;
         }
-    };
+    }, [setUser]);
 
-    const handleSignIn = async (token: string, userData: User) => {
+    const handleSignIn = useCallback(async (token: string, userData: User) => {
         try {
             await setSession(token);
             await setUser(JSON.stringify(userData));
@@ -108,17 +102,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
             console.error('Failed to sign in:', error);
             throw error;
         }
-    }
+    }, [setSession, setUser]);
+
+    const contextValue = useMemo(() => ({
+        signIn: handleSignIn,
+        signOut: handleSignOut,
+        session,
+        user: parsedUser,
+        isLoading,
+        updateUser: handleUpdateUser
+    }), [handleSignIn, handleSignOut, session, parsedUser, isLoading, handleUpdateUser]);
 
     return (
-        <AuthContext.Provider value={{
-            signIn: handleSignIn,
-            signOut: handleSignOut,
-            session,
-            user: parsedUser,
-            isLoading,
-            updateUser: handleUpdateUser
-        }}>
+        <AuthContext.Provider value={contextValue}>
             {children}
         </AuthContext.Provider>
     );

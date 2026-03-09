@@ -28,20 +28,32 @@ function AppContent() {
 }
 
 export default function RootLayout(): JSX.Element | null {
-	const [fontsLoaded] = useFonts({
+	const [fontsLoaded, fontError] = useFonts({
 		SpaceMono: require("@/assets/fonts/SpaceMono-Regular.ttf"),
 	});
 
 	const [isReady, setIsReady] = useState(false);
 
 	useEffect(() => {
-		if (fontsLoaded) {
-			setTimeout(async () => {
-				await SplashScreen.hideAsync();
-				setIsReady(true);
-			}, 300);
-		}
-	}, [fontsLoaded]);
+        let timeoutId: NodeJS.Timeout;
+
+        // Proceed if fonts loaded successfully OR if they failed
+        if (fontsLoaded || fontError) {
+            if (fontError) {
+                console.error("Error loading fonts:", fontError);
+            }
+            
+            timeoutId = setTimeout(async () => {
+                await SplashScreen.hideAsync();
+                setIsReady(true);
+            }, 300);
+        }
+
+        // Cleanup function
+        return () => {
+            if (timeoutId) clearTimeout(timeoutId);
+        };
+    }, [fontsLoaded, fontError]);
 
 	useEffect(() => {
 		// S'abonne aux changements d'état d'internet
