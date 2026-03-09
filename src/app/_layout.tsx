@@ -1,5 +1,7 @@
+import { processSyncQueue } from '@/config/sync-manager';
 import { SessionProvider } from "@/context/auth-context";
 import { ThemeProvider } from "@/context/theme-context";
+import NetInfo from '@react-native-community/netinfo';
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -17,39 +19,56 @@ SplashScreen.preventAutoHideAsync();
  * Il gère l'affichage des écrans et la couleur de la StatusBar
  */
 function AppContent() {
-  return (
-    <>
-      <Slot />
-      <StatusBar style={'light'} />
-    </>
-  );
+	return (
+		<>
+			<Slot />
+			<StatusBar style={'light'} />
+		</>
+	);
 }
 
 export default function RootLayout(): JSX.Element | null {
-  const [fontsLoaded] = useFonts({
-    SpaceMono: require("@/assets/fonts/SpaceMono-Regular.ttf"),
-  });
+	const [fontsLoaded] = useFonts({
+		SpaceMono: require("@/assets/fonts/SpaceMono-Regular.ttf"),
+	});
 
-  const [isReady, setIsReady] = useState(false);
+	const [isReady, setIsReady] = useState(false);
 
-  useEffect(() => {
-    if (fontsLoaded) {
-      setTimeout(async () => {
-        await SplashScreen.hideAsync();
-        setIsReady(true);
-      }, 300);
-    }
-  }, [fontsLoaded]);
+	useEffect(() => {
+		if (fontsLoaded) {
+			setTimeout(async () => {
+				await SplashScreen.hideAsync();
+				setIsReady(true);
+			}, 300);
+		}
+	}, [fontsLoaded]);
 
-  if (!fontsLoaded || !isReady) return null;
+	useEffect(() => {
+		// S'abonne aux changements d'état d'internet
+		const unsubscribe = NetInfo.addEventListener(state => {
+			if (state.isConnected && state.isInternetReachable) {
+				// Dès qu'internet revient, on lance la synchronisation silencieuse
+				processSyncQueue();
+			}
+		});
 
-  return (
-    <QueryProvider>
-      <SessionProvider>
-        <ThemeProvider>
-          <AppContent />
-        </ThemeProvider>
-      </SessionProvider>
-    </QueryProvider>
-  );
+		// Essayer de synchroniser au démarrage de l'application
+		processSyncQueue();
+
+		return () => {
+			unsubscribe(); // Nettoyage
+		};
+	}, []);
+
+	if (!fontsLoaded || !isReady) return null;
+
+	return (
+		<QueryProvider>
+			<SessionProvider>
+				<ThemeProvider>
+					<AppContent />
+				</ThemeProvider>
+			</SessionProvider>
+		</QueryProvider>
+	);
 }

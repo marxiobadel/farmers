@@ -1,7 +1,10 @@
 // src/hooks/api/useBatches.ts
 import axiosInstance from '@/config/axios-config';
+import { addToSyncQueue } from '@/config/sync-manager';
 import { Batch, DailyRecord, PaginationMeta, WeighingSession } from '@/types';
+import NetInfo from '@react-native-community/netinfo';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert } from 'react-native';
 
 // Interface pour typer la réponse paginée de Laravel
 export interface PaginatedResponse<T> {
@@ -47,12 +50,29 @@ export function useDeleteBatchRecord(batchId: string) {
 
     return useMutation({
         mutationFn: async (recordId: number) => {
+            const state = await NetInfo.fetch();
+            
+            // SI HORS LIGNE : Sauvegarde en local
+            if (!state.isConnected) {
+                await addToSyncQueue({ 
+                    method: 'delete', 
+                    url: `/dailyRecords/${recordId}` 
+                });
+                return { offline: true };
+            }
+
+            // SI EN LIGNE
             const { data } = await axiosInstance.delete(`dailyRecords/${recordId}`);
             return data;
         },
-        onSuccess: () => {
-            // Invalider la requête de la liste pour forcer React Query 
-            // à re-télécharger les données et faire disparaître l'élément supprimé
+        onSuccess: (response) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "La suppression a été mise en attente. Elle sera effective au retour d'internet."
+                );
+            }
+
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-records', batchId] });
         },
@@ -63,13 +83,27 @@ export function useCreateBatchRecord(batchId: string) {
     const queryClient = useQueryClient();
 
     return useMutation({
-        // On accepte un objet partiel contenant les données du formulaire
         mutationFn: async (recordData: Partial<DailyRecord>) => {
+            const state = await NetInfo.fetch();
+            
+            // SI HORS LIGNE : On sauvegarde localement
+            if (!state.isConnected) {
+                await addToSyncQueue({ method: 'post', url: `/batches/${batchId}/dailyRecords`, data: recordData });
+                return { offline: true, data: recordData }; // Retourne un faux succès pour ne pas bloquer l'UI
+            }
+            
+            // SI EN LIGNE : On envoie normalement
             const { data } = await axiosInstance.post(`batches/${batchId}/dailyRecords`, recordData);
             return data;
         },
-        onSuccess: () => {
-            // Rafraîchir la liste des relevés après une création réussie
+        onSuccess: (response) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "Le relevé a été sauvegardé dans le téléphone. Il sera envoyé automatiquement au retour d'internet."
+                );
+            }
+
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-records', batchId] });
         },
@@ -93,11 +127,30 @@ export function useUpdateBatchRecord(batchId: string) {
 
     return useMutation({
         mutationFn: async ({ recordId, recordData }: { recordId: string, recordData: Partial<DailyRecord> }) => {
+            const state = await NetInfo.fetch();
+            
+            // SI HORS LIGNE : Sauvegarde en local
+            if (!state.isConnected) {
+                await addToSyncQueue({ 
+                    method: 'put', 
+                    url: `/batches/${batchId}/dailyRecords/${recordId}`, 
+                    data: recordData 
+                });
+                return { offline: true };
+            }
+
+            // SI EN LIGNE
             const { data } = await axiosInstance.put(`batches/${batchId}/dailyRecords/${recordId}`, recordData);
             return data;
         },
-        onSuccess: (_, variables) => {
-            // Rafraîchir la liste et le détail du relevé
+        onSuccess: (response, variables) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "La modification a été sauvegardée. Elle sera envoyée au retour d'internet."
+                );
+            }
+            // Invalider le cache pour forcer le rafraîchissement au retour du réseau
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-records', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-record', batchId, variables.recordId] });
@@ -140,12 +193,24 @@ export function useCreateBatchWeighing(batchId: string) {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async (weighingData: Partial<WeighingSession>) => {
-            const { data } = await axiosInstance.post(`batches/${batchId}/weighingSessions`, weighingData);
+        mutationFn: async (payload: any) => {
+            const state = await NetInfo.fetch();
+            
+            if (!state.isConnected) {
+                await addToSyncQueue({ method: 'post', url: `/batches/${batchId}/weighingSessions`, data: payload });
+                return { offline: true };
+            }
+
+            const { data } = await axiosInstance.post(`batches/${batchId}/weighingSessions`, payload);
             return data;
         },
-        onSuccess: () => {
-            // Rafraîchir la liste des pesées après une création réussie
+        onSuccess: (response) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "La pesée a été sauvegardée dans le téléphone. Elle sera envoyée automatiquement au retour d'internet."
+                );
+            }
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-weighings', batchId] });
         },
@@ -157,11 +222,30 @@ export function useUpdateBatchWeighing(batchId: string) {
 
     return useMutation({
         mutationFn: async ({ weighingId, payload }: { weighingId: string, payload: any }) => {
-            const { data } = await axiosInstance.put(`/batches/${batchId}/weighingSessions/${weighingId}`, payload);
+            const state = await NetInfo.fetch();
+
+            // SI HORS LIGNE
+            if (!state.isConnected) {
+                await addToSyncQueue({ 
+                    method: 'put', 
+                    url: `/batches/${batchId}/weighingSessions/${weighingId}`, 
+                    data: payload 
+                });
+                return { offline: true };
+            }
+
+            // SI EN LIGNE
+            const { data } = await axiosInstance.put(`batches/${batchId}/weighingSessions/${weighingId}`, payload);
             return data;
         },
-        onSuccess: (_, variables) => {
-            // Rafraîchir la liste et les détails
+        onSuccess: (response, variables) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "La modification a été mise en attente de synchronisation."
+                );
+            }
+
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-weighings', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-weighing', batchId, variables.weighingId] });
@@ -174,10 +258,29 @@ export function useDeleteBatchWeighing(batchId: string) {
 
     return useMutation({
         mutationFn: async (weighingId: number) => {
-            const { data } = await axiosInstance.delete(`batches/${batchId}/weighingSessions/${weighingId}`);
+            const state = await NetInfo.fetch();
+
+            // SI HORS LIGNE
+            if (!state.isConnected) {
+                await addToSyncQueue({ 
+                    method: 'delete', 
+                    url: `/weighingSessions/${weighingId}` 
+                });
+                return { offline: true };
+            }
+
+            // SI EN LIGNE
+            const { data } = await axiosInstance.delete(`weighingSessions/${weighingId}`);
             return data;
         },
-        onSuccess: () => {
+        onSuccess: (response) => {
+            if (response?.offline) {
+                Alert.alert(
+                    "Mode Hors Ligne", 
+                    "La suppression de la pesée sera effectuée dès le retour d'internet."
+                );
+            }
+
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-weighings', batchId] });
         },
