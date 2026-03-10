@@ -1,52 +1,70 @@
 import Button from "@/components/core/button";
 import Input from "@/components/core/input";
 import axiosInstance from "@/config/axios-config";
-import { FARMING_TYPES } from "@/constants/utils";
+import { FARMING_TYPES, PRIMARY_COLOR } from "@/constants/utils";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
+import { useSiteBuildings } from "@/hooks/api/use-site";
 import { Building } from "@/types";
 import { Feather } from '@expo/vector-icons';
+import { useQueryClient } from "@tanstack/react-query";
 import { RelativePathString, router } from "expo-router";
 import { MotiView } from "moti";
 import React, { useMemo, useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-export default function Index() {
-    const { user, updateUser } = useSession();
+export default function BuildingsScreen() {
+    const { user } = useSession();
     const { currentTheme } = useTheme();
     const isDark = currentTheme === 'dark';
-
     const insets = useSafeAreaInsets();
+    const queryClient = useQueryClient();
 
-    // --- ÉTATS ---
-    const [buildings, setBuildings] = useState<Building[]>(user?.site?.buildings || []);
+    // --- HOOK PAGINÉ ---
+    const { 
+        data, 
+        isLoading: isInitialLoading, 
+        isFetchingNextPage, 
+        hasNextPage, 
+        fetchNextPage, 
+        refetch, 
+        isRefetching 
+    } = useSiteBuildings();
+
+    // Aplatir les pages en un seul tableau
+    const buildings = useMemo(() => {
+        return data?.pages.flatMap(page => page.data) || [];
+    }, [data]);
+
+    // --- ÉTATS LOCAUX ---
     const [searchQuery, setSearchQuery] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
 
     // États de la Modal (Formulaire)
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
     const [formData, setFormData] = useState({ name: '', type: '', capacity: '', is_active: true });
-
     const [showTypeDropdown, setShowTypeDropdown] = useState(false);
 
-    // --- LOGIQUE DE RECHERCHE ET DE TRI ---
+    // --- LOGIQUE DE RECHERCHE LOCALE ---
     const filteredBuildings = useMemo(() => {
-        // 1. On crée une copie du tableau et on le trie par ID décroissant (du plus grand au plus petit)
         const sortedBuildings = [...buildings].sort((a, b) => b.id - a.id);
-
-        // 2. S'il n'y a pas de recherche, on retourne juste la liste triée
         if (!searchQuery) return sortedBuildings;
-
-        // 3. Sinon, on filtre la liste triée
         return sortedBuildings.filter(b => 
             b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             b.type.toLowerCase().includes(searchQuery.toLowerCase())
         );
     }, [buildings, searchQuery]);
 
-    // --- ACTIONS ---
+    // --- INFINITE SCROLL ---
+    const loadMore = () => {
+        if (hasNextPage && !isFetchingNextPage) {
+            fetchNextPage();
+        }
+    };
+
+    // --- ACTIONS MODAL ---
     const openAddModal = () => {
         setEditingBuilding(null);
         setFormData({ name: '', type: '', capacity: '', is_active: true });
@@ -59,18 +77,19 @@ export default function Index() {
             name: building.name,
             type: building.type,
             capacity: building.capacity.toString(),
-            is_active: building.is_active // On récupère le statut
+            is_active: building.is_active
         });
         setIsModalVisible(true);
     };
 
+    // --- CRUD API ---
     const handleSave = async () => {
         if (!formData.name || !formData.type || !formData.capacity) {
             Alert.alert("Erreur", "Veuillez remplir tous les champs.");
             return;
         }
 
-        setIsLoading(true);
+        setIsSaving(true);
         try {
             const payload = {
                 site_id: user?.site?.id,
@@ -80,50 +99,21 @@ export default function Index() {
                 is_active: formData.is_active
             };
 
-            let updatedBuildings = [...buildings];
-            let savedBuilding: Building | null = null;
-
             if (editingBuilding) {
-                // Modification
-                const response = await axiosInstance.put(`buildings/${editingBuilding.id}`, payload);
-                savedBuilding = response.data?.data || response.data;
-
-                if (savedBuilding && savedBuilding.id) {
-                    // On force le type avec "as Building" pour rassurer TypeScript
-                    updatedBuildings = updatedBuildings.map(b => b.id === editingBuilding.id ? (savedBuilding as Building) : b);
-                }
+                await axiosInstance.put(`buildings/${editingBuilding.id}`, payload);
             } else {
-                // Ajout
-                const response = await axiosInstance.post('buildings', payload);
-                savedBuilding = response.data?.data || response.data;
-
-                if (savedBuilding && savedBuilding.id) {
-                    // Pareil ici
-                    updatedBuildings.push(savedBuilding as Building);
-                }
-            }
-         
-            // Vérification de sécurité
-            if (!savedBuilding || savedBuilding?.capacity === undefined) {
-                console.error("Réponse API invalide :", savedBuilding);
-                Alert.alert("Erreur serveur", "Le bâtiment a été créé mais le serveur a renvoyé un format inattendu. Veuillez rafraîchir la page.");
-                setIsModalVisible(false);
-                return;
+                await axiosInstance.post('buildings', payload);
             }
 
-            // Mise à jour de l'état
-            setBuildings(updatedBuildings);
-
-            if (user && user.site) {
-                await updateUser({ ...user, site: { ...user.site, buildings: updatedBuildings } });
-            }
-
+            // Invalider le cache pour forcer React Query à recharger la liste à jour
+            await queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
+            
             setIsModalVisible(false);
         } catch (error: any) {
             console.error("Erreur API :", error?.response?.data || error.message);
             Alert.alert("Erreur", "Impossible d'enregistrer le bâtiment.");
         } finally {
-            setIsLoading(false);
+            setIsSaving(false);
         }
     };
 
@@ -140,16 +130,9 @@ export default function Index() {
 
     const handleDelete = async (building: Building) => {
         try {
-            // Optionnel: afficher un loader global ou local
             await axiosInstance.delete(`buildings/${building.id}`);
-
-            const updatedBuildings = buildings.filter(b => b.id !== building.id);
-            setBuildings(updatedBuildings);
-
-            // Mettre à jour le contexte global
-            if (user && user.site) {
-                await updateUser({ ...user, site: { ...user.site, buildings: updatedBuildings } });
-            }
+            // Rafraîchir la liste via React Query
+            await queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
         } catch (error) {
             Alert.alert("Erreur", "Impossible de supprimer ce bâtiment.");
         }
@@ -163,9 +146,8 @@ export default function Index() {
             <MotiView
                 from={{ opacity: 0, translateY: 20 }}
                 animate={{ opacity: 1, translateY: 0 }}
-                transition={{ delay: index * 50, type: 'timing', duration: 300 }}
+                transition={{ delay: Math.min(index * 50, 300), type: 'timing', duration: 300 }}
             >
-                {/* Le clic principal navigue vers les détails du bâtiment */}
                 <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => router.push(`/buildings/${item.id}` as RelativePathString)}
@@ -177,8 +159,8 @@ export default function Index() {
                                 <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`} numberOfLines={1}>
                                     {item.name}
                                 </Text>
-                                <View className={`ml-3 px-2 py-0.5 rounded-md ${item.is_active ? 'bg-blue-100 dark:bg-blue-900/40' : 'bg-gray-100'}`}>
-                                    <Text className={`text-[10px] font-bold uppercase tracking-wider ${item.is_active ? 'text-blue-700 dark:text-blue-400' : 'text-gray-500'}`}>
+                                <View className={`ml-3 px-2 py-0.5 rounded-md ${item.is_active ? 'bg-blue-100 dark:bg-blue-900/40' : 'bg-gray-100 dark:bg-gray-700'}`}>
+                                    <Text className={`text-[10px] font-bold uppercase tracking-wider ${item.is_active ? 'text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}>
                                         {item.type}
                                     </Text>
                                 </View>
@@ -189,9 +171,7 @@ export default function Index() {
                             </Text>
                         </View>
 
-                        {/* Actions Rapides (Modifier / Supprimer) */}
                         <View className="flex-row items-center ml-2 space-x-2">
-                            {/* Le bouton de modification n'ouvre que la Modale, sans naviguer */}
                             <TouchableOpacity
                                 onPress={() => openEditModal(item)}
                                 className={`w-8 h-8 rounded-full items-center justify-center mr-2 ${isDark ? 'bg-gray-700' : 'bg-gray-100'}`}
@@ -199,7 +179,6 @@ export default function Index() {
                                 <Feather name="edit-2" size={14} color={isDark ? '#D1D5DB' : '#4B5563'} />
                             </TouchableOpacity>
 
-                            {/* Le bouton de suppression lance l'alerte */}
                             <TouchableOpacity
                                 onPress={() => confirmDelete(item)}
                                 className={`w-8 h-8 rounded-full items-center justify-center ${isDark ? 'bg-red-900/30' : 'bg-red-50'}`}
@@ -209,7 +188,6 @@ export default function Index() {
                         </View>
                     </View>
 
-                    {/* Barre de progression de capacité */}
                     <View className="w-full h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden mt-1">
                         <View
                             className={`h-full rounded-full ${occupancyRatio > 90 ? 'bg-red-500' : occupancyRatio > 70 ? 'bg-amber-500' : 'bg-emerald-500'}`}
@@ -221,12 +199,41 @@ export default function Index() {
         );
     };
 
+    const renderFooter = () => {
+        if (!isFetchingNextPage) return <View className="h-6" />;
+        return (
+            <View className="py-4 items-center justify-center">
+                <ActivityIndicator size="small" color={PRIMARY_COLOR} />
+            </View>
+        );
+    };
+
+    // --- SKELETON LOADER (Initial) ---
+    if (isInitialLoading) {
+        return (
+            <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+                <View className="px-6 pt-6 pb-4">
+                    <View className={`h-8 w-48 rounded-md mb-2 ${isDark ? 'bg-gray-800' : 'bg-gray-200'}`} />
+                    <View className={`h-4 w-64 rounded-md ${isDark ? 'bg-gray-800' : 'bg-gray-200'}`} />
+                </View>
+                <View className="px-6 mt-4">
+                    {[1, 2, 3, 4].map(i => (
+                        <MotiView 
+                            key={i}
+                            from={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ loop: true, type: 'timing', duration: 800 }}
+                            className={`mb-4 p-5 rounded-2xl h-28 ${isDark ? 'bg-gray-800' : 'bg-gray-200'}`}
+                        />
+                    ))}
+                </View>
+            </SafeAreaView>
+        );
+    }
+
     return (
         <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
             {/* HEADER */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">
-                    {/* Gauche : Bouton retour + Titre */}
                     <View className="flex-row items-center">
                         <TouchableOpacity
                             onPress={() => router.back()}
@@ -241,15 +248,13 @@ export default function Index() {
                         </View>
                     </View>
 
-                    {/* Droite : Bouton Filtre / Options */}
                     <TouchableOpacity className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/40 rounded-full items-center justify-center">
                         <Feather name="sliders" size={18} color={isDark ? '#34D399' : '#059669'} />
                     </TouchableOpacity>
                 </View>
 
-                {/* Sous-titre dynamique aligné avec le texte (pas avec le bouton retour) */}
                 <Text className={`text-sm mt-2 ml-[56px] font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                    Gérez vos {buildings.length} infrastructures d'élevages
+                    Gérez vos infrastructures d'élevages
                 </Text>
             </View>
 
@@ -272,30 +277,44 @@ export default function Index() {
                 </View>
             </View>
 
-            {/* LISTE */}
+            {/* LISTE PAGINÉE */}
             <FlatList
                 data={filteredBuildings}
                 keyExtractor={(item) => item.id.toString()}
                 renderItem={renderBuildingCard}
                 contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }}
                 showsVerticalScrollIndicator={false}
+                
+                // Pagination
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.3}
+                ListFooterComponent={renderFooter}
+
+                // Pull to refresh
+                refreshControl={
+                    <RefreshControl 
+                        refreshing={isRefetching && !isFetchingNextPage} 
+                        onRefresh={refetch} 
+                        tintColor={PRIMARY_COLOR} 
+                    />
+                }
+
                 ListEmptyComponent={() => (
                     <View className="items-center justify-center py-20">
                         <Feather name="home" size={48} color={isDark ? '#4B5563' : '#D1D5DB'} />
                         <Text className={`mt-4 text-lg font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                            Aucun bâtiment trouvé.
+                            {searchQuery ? "Aucun bâtiment trouvé pour cette recherche." : "Vous n'avez aucun bâtiment."}
                         </Text>
                     </View>
                 )}
             />
 
-            {/* FAB (Floating Action Button) */}
+            {/* FAB */}
             <MotiView
                 from={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', damping: 15, delay: 300 }}
                 className="absolute right-6 z-50"
-                // On ajoute l'espacement de la Safe Area + 16px de marge
                 style={{ bottom: Math.max(insets.bottom + 16, 24) }}
             >
                 <TouchableOpacity
@@ -307,7 +326,7 @@ export default function Index() {
                 </TouchableOpacity>
             </MotiView>
 
-            {/* MODAL AJOUT / MODIFICATION (Version Pro Rapide & Épurée) */}
+            {/* MODAL */}
             <Modal
                 visible={isModalVisible}
                 animationType="fade"
@@ -324,11 +343,9 @@ export default function Index() {
                     className="flex-1 justify-end"
                     pointerEvents="box-none"
                 >
-                    {/* Apparition rapide et fluide du panneau principal */}
                     <MotiView
                         from={{ translateY: 500 }}
                         animate={{ translateY: 0 }}
-                        // Une physique plus tendue : stiffness élevé et mass faible pour une ouverture très réactive
                         transition={{ type: 'spring', damping: 26, stiffness: 300, mass: 0.5 }}
                         className={`w-full rounded-t-3xl shadow-2xl border-t ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'}`}
                         style={{ paddingBottom: Math.max(insets.bottom, 24) }}
@@ -338,8 +355,6 @@ export default function Index() {
                         </View>
 
                         <View className="px-6 pt-2 pb-4">
-
-                            {/* En-tête statique */}
                             <View className="flex-row justify-between items-center mb-6">
                                 <Text className={`text-2xl font-extrabold ${isDark ? 'text-white' : 'text-gray-900'}`}>
                                     {editingBuilding ? 'Modifier Bâtiment' : 'Nouveau Bâtiment'}
@@ -352,17 +367,12 @@ export default function Index() {
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Ajout de keyboardShouldPersistTaps pour pouvoir cliquer sur 
-                              les éléments de la liste sans que le clavier interfère 
-                            */}
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 className="max-h-[65vh]"
                                 contentContainerStyle={{ paddingBottom: 24 }}
                                 keyboardShouldPersistTaps="handled"
                             >
-
-                                {/* CHAMP 1 : Nom (zIndex faible) */}
                                 <View style={{ zIndex: 1 }}>
                                     <Text className={`text-sm font-bold mb-2 ml-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Nom du bâtiment</Text>
                                     <Input
@@ -372,10 +382,8 @@ export default function Index() {
                                     />
                                 </View>
 
-                                {/* CHAMP 2 : TYPE (Sélecteur Custom) -> Z-INDEX MAXIMAL */}
                                 <View style={{ zIndex: 100 }} className="mb-4 relative">
                                     <Text className={`text-sm font-bold mb-2 ml-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Type d'élevage</Text>
-
                                     <TouchableOpacity
                                         activeOpacity={0.7}
                                         onPress={() => setShowTypeDropdown(!showTypeDropdown)}
@@ -396,7 +404,6 @@ export default function Index() {
                                         />
                                     </TouchableOpacity>
 
-                                    {/* La liste déroulante absolue */}
                                     {showTypeDropdown && (
                                         <MotiView
                                             from={{ opacity: 0, translateY: -10 }}
@@ -431,7 +438,6 @@ export default function Index() {
                                     )}
                                 </View>
 
-                                {/* CHAMP 3 : Capacité (zIndex faible) */}
                                 <View style={{ zIndex: 1 }}>
                                     <Text className={`text-sm font-bold mb-2 ml-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Capacité maximale</Text>
                                     <Input
@@ -442,7 +448,6 @@ export default function Index() {
                                     />
                                 </View>
 
-                                {/* CHAMP 4 : Statut (Switch iOS/Android style) */}
                                 <View style={{ zIndex: 1 }} className={`mt-2 mb-2 p-4 rounded-xl border flex-row items-center justify-between ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
                                     <View className="flex-1 mr-4">
                                         <Text className={`text-base font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
@@ -451,7 +456,7 @@ export default function Index() {
                                         <Text className={`text-xs mt-0.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                                             {formData.is_active
                                                 ? 'Opérationnel (Peut recevoir des bandes)'
-                                                : 'Inactif (Fermeture, nettoyage, ou maintenance)'}
+                                                : 'Inactif (Fermeture ou maintenance)'}
                                         </Text>
                                     </View>
                                     <Switch
@@ -459,19 +464,16 @@ export default function Index() {
                                         onValueChange={(val) => setFormData(prev => ({ ...prev, is_active: val }))}
                                         trackColor={{ false: isDark ? '#4B5563' : '#D1D5DB', true: '#34D399' }}
                                         thumbColor={Platform.OS === 'ios' ? '#FFFFFF' : (formData.is_active ? '#059669' : '#F9FAFB')}
-                                        ios_backgroundColor={isDark ? '#4B5563' : '#D1D5DB'}
                                     />
                                 </View>
 
-                                {/* BOUTON DE SOUMISSION DANS LE SCROLLVIEW (zIndex faible) */}
                                 <View style={{ zIndex: 1, marginTop: 8 }}>
                                     <Button
-                                        title={editingBuilding ? "Enregistrer" : "Créer le bâtiment"}
+                                        title={editingBuilding ? "Enregistrer les modifications" : "Créer le bâtiment"}
                                         onPress={handleSave}
-                                        loading={isLoading}
+                                        loading={isSaving}
                                     />
                                 </View>
-
                             </ScrollView>
                         </View>
                     </MotiView>

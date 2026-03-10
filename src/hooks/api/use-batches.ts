@@ -1,16 +1,10 @@
 // src/hooks/api/useBatches.ts
 import axiosInstance from '@/config/axios-config';
 import { addToSyncQueue } from '@/config/sync-manager';
-import { Batch, DailyRecord, PaginationMeta, WeighingSession } from '@/types';
+import { Batch, DailyRecord, PaginatedResponse, WeighingSession } from '@/types';
 import NetInfo from '@react-native-community/netinfo';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
-
-// Interface pour typer la réponse paginée de Laravel
-export interface PaginatedResponse<T> {
-    data: T[];
-    meta: PaginationMeta;
-}
 
 export function useBatch(id: string) {
     return useQuery({

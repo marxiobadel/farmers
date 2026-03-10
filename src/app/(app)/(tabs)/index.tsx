@@ -1,11 +1,13 @@
+import { PRIMARY_COLOR } from "@/constants/utils";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
-import { Building, Site } from "@/types";
+import { useCurrentSite } from "@/hooks/api/use-site";
+import { Building } from "@/types";
 import { Feather } from '@expo/vector-icons';
 import { router } from "expo-router";
 import { MotiView } from "moti";
-import React, { useMemo } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeDashboard() {
@@ -13,10 +15,24 @@ export default function HomeDashboard() {
     const { currentTheme } = useTheme();
     const isDark = currentTheme === 'dark';
 
-    // Typage strict : l'utilisateur a un "site" selon votre interface
-    const currentSite: Site | undefined = user?.site;
+    const { data: currentSite, isLoading: isApiLoading, refetch, isRefetching } = useCurrentSite();
 
-    // Calcul dynamique des statistiques basé sur les bâtiments
+    // --- LOGIQUE DU SKELETON (3 SECONDES) ---
+    const [isSimulatingLoad, setIsSimulatingLoad] = useState(true);
+
+    useEffect(() => {
+        // Force l'affichage du skeleton pendant exactement 3 secondes
+        const timer = setTimeout(() => {
+            setIsSimulatingLoad(false);
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, []);
+
+    // On affiche le skeleton si les 3 secondes ne sont pas écoulées OU si l'API charge encore
+    const showSkeleton = isSimulatingLoad || (isApiLoading && !currentSite);
+
+    // --- CALCUL DES STATISTIQUES ---
     const stats = useMemo(() => {
         let totalCapacity = 0;
         let currentOccupancy = 0;
@@ -27,7 +43,6 @@ export default function HomeDashboard() {
                 totalCapacity += building.capacity || 0;
                 currentOccupancy += building.current_quantity || 0;
                 
-                // On filtre pour ne garder que les bâtiments actifs
                 if (building.is_active) {
                     activeBuildings.push(building);
                 }
@@ -37,12 +52,21 @@ export default function HomeDashboard() {
         return {
             buildingCount: currentSite?.buildings?.length || 0,
             totalCapacity,
-
             activeBuildings,
             occupancyRate: totalCapacity > 0 ? ((currentOccupancy / totalCapacity) * 100).toFixed(1) : "0"
         };
     }, [currentSite]);
 
+    // --- AFFICHAGE DU SKELETON ---
+    if (showSkeleton) {
+        return (
+            <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+                <DashboardSkeleton isDark={isDark} />
+            </SafeAreaView>
+        );
+    }
+
+    // --- AFFICHAGE SI AUCUNE FERME ---
     if (!currentSite) {
         return (
             <SafeAreaView className={`flex-1 justify-center items-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
@@ -54,9 +78,10 @@ export default function HomeDashboard() {
         );
     }
 
+    // --- AFFICHAGE PRINCIPAL (VRAIES DONNÉES) ---
     return (
         <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-            {/* Header Personnalisé */}
+            {/* Header */}
             <View className="px-6 pt-4 pb-6 flex-row justify-between items-center bg-white dark:bg-gray-800 rounded-b-3xl shadow-sm z-10">
                 <View className="flex-1">
                     <Text className={`text-sm font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
@@ -74,81 +99,52 @@ export default function HomeDashboard() {
                 </View>
                 <TouchableOpacity className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full items-center justify-center border-2 border-emerald-500 overflow-hidden">
                     {user?.avatar_url ? (
-                        <View className="w-full h-full bg-emerald-100" /> /* Remplacer par Image si avatar_url existe */
+                        <View className="w-full h-full bg-emerald-100" /> 
                     ) : (
                         <Feather name="user" size={24} color={isDark ? '#D1D5DB' : '#4B5563'} />
                     )}
                 </TouchableOpacity>
             </View>
 
-            <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-                
-                {/* Section Statistiques de la ferme */}
+            <ScrollView 
+                contentContainerStyle={{ paddingBottom: 100 }} 
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={PRIMARY_COLOR} />
+                }
+            >
+                {/* Statistiques */}
                 <MotiView 
-                    from={{ opacity: 0, translateY: 10 }} 
-                    animate={{ opacity: 1, translateY: 0 }} 
-                    transition={{ delay: 100, type: 'timing' }}
+                    from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 300 }}
                     className="flex-row px-6 mt-6 justify-between"
                 >
-                    <StatCard 
-                        title="Bâtiments" 
-                        value={stats.buildingCount.toString()} 
-                        icon="home" 
-                        color="bg-blue-100 dark:bg-blue-900/40" 
-                        iconColor="#3B82F6" 
-                        isDark={isDark} 
-                    />
-                    
-                    {/* Carte modifiée : Capacité totale */}
-                    <StatCard 
-                        title="Capacité Max" 
-                        value={stats.totalCapacity.toString()} 
-                        icon="maximize" 
-                        color="bg-amber-100 dark:bg-amber-900/40" 
-                        iconColor="#F59E0B" 
-                        isDark={isDark} 
-                    />
-
-                    <StatCard 
-                        title="Taux d'occup." 
-                        value={`${stats.occupancyRate}%`} 
-                        icon="pie-chart" 
-                        color="bg-emerald-100 dark:bg-emerald-900/40" 
-                        iconColor="#10B981" 
-                        isDark={isDark} 
-                    />
+                    <StatCard title="Bâtiments" value={stats.buildingCount.toString()} icon="home" color="bg-blue-100 dark:bg-blue-900/40" iconColor="#3B82F6" isDark={isDark} />
+                    <StatCard title="Capacité Max" value={stats.totalCapacity.toString()} icon="maximize" color="bg-amber-100 dark:bg-amber-900/40" iconColor="#F59E0B" isDark={isDark} />
+                    <StatCard title="Taux d'occup." value={`${stats.occupancyRate}%`} icon="pie-chart" color="bg-emerald-100 dark:bg-emerald-900/40" iconColor="#10B981" isDark={isDark} />
                 </MotiView>
 
-                {/* Section Actions Rapides */}
+                {/* Actions Rapides */}
                 <MotiView 
-                    from={{ opacity: 0, translateY: 10 }} 
-                    animate={{ opacity: 1, translateY: 0 }} 
-                    transition={{ delay: 200, type: 'timing' }}
+                    from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ delay: 50, type: 'timing', duration: 300 }}
                     className="px-6 mt-8"
                 >
-                    <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                        Actions rapides
-                    </Text>
+                    <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>Actions rapides</Text>
                     <View className="flex-row flex-wrap justify-between">
                         <QuickAction icon="home" label="Bâtiments" color="#3B82F6" route="/buildings" />
-                        <QuickAction icon="edit-3" label="Rapport Jour." color="#10B981" route="/" />
-                        <QuickAction icon="bar-chart-2" label="Pesée" color="#8B5CF6" route="/" />
+                        <QuickAction icon="edit-3" label="Rapport Jour." color="#10B981" route="/records" />
+                        <QuickAction icon="bar-chart-2" label="Pesée" color="#8B5CF6" route="/weighings" />
                         <QuickAction icon="settings" label="Gérer Ferme" color="#64748B" route="/" />
                     </View>
                 </MotiView>
 
-                {/* Section Bâtiments Actifs */}
+                {/* Bâtiments Actifs */}
                 <MotiView 
-                    from={{ opacity: 0, translateY: 10 }} 
-                    animate={{ opacity: 1, translateY: 0 }} 
-                    transition={{ delay: 300, type: 'timing' }}
+                    from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ delay: 100, type: 'timing', duration: 300 }}
                     className="mt-8"
                 >
                     <View className="px-6 flex-row justify-between items-center mb-4">
-                        <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                            Bâtiments
-                        </Text>
-                        <TouchableOpacity>
+                        <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Bâtiments</Text>
+                        <TouchableOpacity onPress={() => router.push('/buildings')} className="px-3 py-1 rounded-md bg-emerald-100 dark:bg-emerald-900/40">
                             <Text className="text-emerald-600 font-semibold text-sm">Tout voir</Text>
                         </TouchableOpacity>
                     </View>
@@ -156,18 +152,12 @@ export default function HomeDashboard() {
                     {stats.activeBuildings.length > 0 ? (
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24 }}>
                             {stats.activeBuildings.map((building) => (
-                                <BuildingCard 
-                                    key={building.id} 
-                                    building={building} 
-                                    isDark={isDark} 
-                                />
+                                <BuildingCard key={building.id} building={building} isDark={isDark} />
                             ))}
                         </ScrollView>
                     ) : (
                         <View className="px-6 py-8 items-center justify-center border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl mx-6">
-                            <Text className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                                Aucun bâtiment actif pour le moment.
-                            </Text>
+                            <Text className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Aucun bâtiment actif pour le moment.</Text>
                         </View>
                     )}
                 </MotiView>
@@ -206,7 +196,6 @@ function QuickAction({ icon, label, color, route }: any) {
     );
 }
 
-// Nouveau composant : Carte de Bâtiment
 function BuildingCard({ building, isDark }: { building: Building, isDark: boolean }) {
     // Calcul du pourcentage d'occupation pour la barre de progression
     const occupancyRatio = building.capacity > 0 
@@ -258,5 +247,69 @@ function BuildingCard({ building, isDark }: { building: Building, isDark: boolea
                 </Text>
             </View>
         </View>
+    );
+}
+
+
+// ==========================================
+// NOUVEAU COMPOSANT : LE SKELETON ANIMÉ
+// ==========================================
+function DashboardSkeleton({ isDark }: { isDark: boolean }) {
+    // Couleur de base des blocs d'attente selon le thème
+    const baseColor = isDark ? 'bg-gray-700' : 'bg-gray-200';
+
+    return (
+        <MotiView
+            from={{ opacity: 0.4 }}
+            animate={{ opacity: 1 }}
+            transition={{
+                loop: true,
+                type: 'timing',
+                duration: 800, // Effet de respiration fluide
+            }}
+            className="flex-1"
+        >
+            {/* Faux Header */}
+            <View className="px-6 pt-4 pb-6 flex-row justify-between items-center bg-white dark:bg-gray-800 rounded-b-3xl shadow-sm z-10">
+                <View className="flex-1 mr-4">
+                    <View className={`h-4 w-32 rounded-md mb-2 ${baseColor}`} />
+                    <View className={`h-7 w-48 rounded-md mb-2 ${baseColor}`} />
+                    <View className={`h-3 w-24 rounded-md ${baseColor}`} />
+                </View>
+                <View className={`w-12 h-12 rounded-full ${baseColor}`} />
+            </View>
+
+            {/* Fausses Statistiques */}
+            <View className="flex-row px-6 mt-6 justify-between">
+                {[1, 2, 3].map((i) => (
+                    <View key={i} className={`w-[30%] h-28 rounded-2xl ${baseColor}`} />
+                ))}
+            </View>
+
+            {/* Fausses Actions Rapides */}
+            <View className="px-6 mt-10">
+                <View className={`h-5 w-32 rounded-md mb-6 ${baseColor}`} />
+                <View className="flex-row flex-wrap justify-between">
+                    {[1, 2, 3, 4].map((i) => (
+                        <View key={i} className="items-center w-[22%]">
+                            <View className={`w-14 h-14 rounded-2xl mb-2 ${baseColor}`} />
+                            <View className={`h-3 w-16 rounded-md ${baseColor}`} />
+                        </View>
+                    ))}
+                </View>
+            </View>
+
+            {/* Faux Bâtiments */}
+            <View className="mt-10 px-6">
+                <View className="flex-row justify-between items-center mb-6">
+                    <View className={`h-5 w-24 rounded-md ${baseColor}`} />
+                    <View className={`h-4 w-16 rounded-md ${baseColor}`} />
+                </View>
+                <View className="flex-row">
+                    <View className={`w-64 h-44 rounded-2xl mr-4 ${baseColor}`} />
+                    <View className={`w-64 h-44 rounded-2xl ${baseColor}`} />
+                </View>
+            </View>
+        </MotiView>
     );
 }

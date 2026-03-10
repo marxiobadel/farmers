@@ -170,3 +170,8 @@ export interface PaginationMeta {
     per_page: number;
     total: number;
 }
+
+export interface PaginatedResponse<T> {
+    data: T[];
+    meta: PaginationMeta;
+}

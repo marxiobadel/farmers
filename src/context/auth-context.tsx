@@ -96,8 +96,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
     const handleSignIn = useCallback(async (token: string, userData: User) => {
         try {
-            await setSession(token);
-            await setUser(JSON.stringify(userData));
+            // Exécuter les deux promesses simultanément
+            await Promise.all([
+                setSession(token),
+                setUser(JSON.stringify(userData))
+            ]);
         } catch (error) {
             console.error('Failed to sign in:', error);
             throw error;

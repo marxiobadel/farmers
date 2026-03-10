@@ -1,11 +1,15 @@
 import { PRIMARY_COLOR } from "@/constants/utils";
 import { useSession } from "@/context/auth-context";
+import { useTheme } from "@/context/theme-context";
 import { Redirect, Stack } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
 import colors from 'tailwindcss/colors';
 
 export default function AppLayout() {
     const { session, isLoading } = useSession();
+
+    const { currentTheme } = useTheme();
+    const isDark = currentTheme === 'dark';
 
     if (isLoading) {
         return (
@@ -23,18 +27,16 @@ export default function AppLayout() {
     return (
         <Stack screenOptions={{
             headerStyle: {
-                // 3. Use actual Tailwind color objects (e.g., colors.white)
-                backgroundColor: colors.white,
+                backgroundColor: isDark ? colors.gray[900] : colors.white, // Adapté au thème
             },
-            // Apply your custom green to the back button and header icons
             headerTintColor: PRIMARY_COLOR, 
             headerTitleStyle: {
-                color: colors.gray[800] 
+                color: isDark ? colors.white : colors.gray[800] 
             },
             contentStyle: {
-                backgroundColor: colors.gray[50], 
+                backgroundColor: isDark ? colors.gray[900] : colors.gray[50], 
             },
-            animation: "slide_from_right",
+            animation: "slide_from_right", 
             headerTitleAlign: "center",
             headerShown: false,
         }}>
