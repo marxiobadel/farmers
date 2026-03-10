@@ -7,13 +7,15 @@ import { Feather } from '@expo/vector-icons';
 import { router } from "expo-router";
 import { MotiView } from "moti";
 import React, { useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function HomeDashboard() {
     const { user } = useSession();
     const { currentTheme } = useTheme();
     const isDark = currentTheme === 'dark';
+
+    const insets = useSafeAreaInsets();
 
     const { data: currentSite, isLoading: isApiLoading, refetch, isRefetching } = useCurrentSite();
 
@@ -42,7 +44,7 @@ export default function HomeDashboard() {
             currentSite.buildings.forEach((building) => {
                 totalCapacity += building.capacity || 0;
                 currentOccupancy += building.current_quantity || 0;
-                
+
                 if (building.is_active) {
                     activeBuildings.push(building);
                 }
@@ -60,9 +62,12 @@ export default function HomeDashboard() {
     // --- AFFICHAGE DU SKELETON ---
     if (showSkeleton) {
         return (
-            <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+            <View
+                className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}
+                style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+            >
                 <DashboardSkeleton isDark={isDark} />
-            </SafeAreaView>
+            </View>
         );
     }
 
@@ -80,7 +85,10 @@ export default function HomeDashboard() {
 
     // --- AFFICHAGE PRINCIPAL (VRAIES DONNÉES) ---
     return (
-        <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <View
+            className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}
+            style={{ paddingTop: insets.top }}
+        >
             {/* Header */}
             <View className="px-6 pt-4 pb-6 flex-row justify-between items-center bg-white dark:bg-gray-800 rounded-b-3xl shadow-sm z-10">
                 <View className="flex-1">
@@ -97,24 +105,26 @@ export default function HomeDashboard() {
                         </Text>
                     </View>
                 </View>
-                <TouchableOpacity className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full items-center justify-center border-2 border-emerald-500 overflow-hidden">
+                <TouchableOpacity 
+                    onPress={() => router.push('/profile')}
+                    className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full items-center justify-center border-2 border-emerald-500 overflow-hidden">
                     {user?.avatar_url ? (
-                        <View className="w-full h-full bg-emerald-100" /> 
+                        <Image source={{ uri: user.avatar_url }} className="w-full h-full rounded-full" />
                     ) : (
                         <Feather name="user" size={24} color={isDark ? '#D1D5DB' : '#4B5563'} />
                     )}
                 </TouchableOpacity>
             </View>
 
-            <ScrollView 
-                contentContainerStyle={{ paddingBottom: 100 }} 
+            <ScrollView
+                contentContainerStyle={{ paddingBottom: 100 }}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={PRIMARY_COLOR} />
                 }
             >
                 {/* Statistiques */}
-                <MotiView 
+                <MotiView
                     from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 300 }}
                     className="flex-row px-6 mt-6 justify-between"
                 >
@@ -124,7 +134,7 @@ export default function HomeDashboard() {
                 </MotiView>
 
                 {/* Actions Rapides */}
-                <MotiView 
+                <MotiView
                     from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ delay: 50, type: 'timing', duration: 300 }}
                     className="px-6 mt-8"
                 >
@@ -138,7 +148,7 @@ export default function HomeDashboard() {
                 </MotiView>
 
                 {/* Bâtiments Actifs */}
-                <MotiView 
+                <MotiView
                     from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ delay: 100, type: 'timing', duration: 300 }}
                     className="mt-8"
                 >
@@ -162,7 +172,7 @@ export default function HomeDashboard() {
                     )}
                 </MotiView>
             </ScrollView>
-        </SafeAreaView>
+        </View>
     );
 }
 
@@ -183,7 +193,7 @@ function StatCard({ title, value, icon, color, iconColor, isDark }: any) {
 function QuickAction({ icon, label, color, route }: any) {
     return (
         <TouchableOpacity onPress={() => router.push(route)} className="items-center mb-4" style={{ width: '22%' }}>
-            <View 
+            <View
                 className="w-14 h-14 rounded-2xl items-center justify-center mb-2 shadow-sm"
                 style={{ backgroundColor: `${color}15` }}
             >
@@ -198,8 +208,8 @@ function QuickAction({ icon, label, color, route }: any) {
 
 function BuildingCard({ building, isDark }: { building: Building, isDark: boolean }) {
     // Calcul du pourcentage d'occupation pour la barre de progression
-    const occupancyRatio = building.capacity > 0 
-        ? (building.current_quantity / building.capacity) * 100 
+    const occupancyRatio = building.capacity > 0
+        ? (building.current_quantity / building.capacity) * 100
         : 0;
 
     return (
@@ -216,11 +226,11 @@ function BuildingCard({ building, isDark }: { building: Building, isDark: boolea
                     </Text>
                 </View>
             </View>
-            
+
             <Text className={`text-lg font-bold mb-1 ${isDark ? 'text-white' : 'text-gray-900'}`} numberOfLines={1}>
                 {building.name}
             </Text>
-            
+
             {/* Barre de progression de capacité */}
             <View className="mt-4">
                 <View className="flex-row justify-between mb-1">
@@ -230,9 +240,9 @@ function BuildingCard({ building, isDark }: { building: Building, isDark: boolea
                     </Text>
                 </View>
                 <View className="w-full h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <View 
-                        className="h-full bg-emerald-500 rounded-full" 
-                        style={{ width: `${Math.min(occupancyRatio, 100)}%` }} 
+                    <View
+                        className="h-full bg-emerald-500 rounded-full"
+                        style={{ width: `${Math.min(occupancyRatio, 100)}%` }}
                     />
                 </View>
             </View>

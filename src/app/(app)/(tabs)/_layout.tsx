@@ -46,7 +46,7 @@ export default function TabsLayout() {
                 ),
                 headerShown: false,
             }} />
-            <Tabs.Screen name="setting" options={{ 
+            <Tabs.Screen name="settings" options={{ 
                 title: "Paramètres",
                 tabBarIcon: ({color, size}) => (
                     <MaterialIcons name="settings" size={size} color={color} />
