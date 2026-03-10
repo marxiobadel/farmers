@@ -11,8 +11,10 @@ import "react-native-reanimated";
 import { QueryProvider } from "@/providers/query-provider";
 import "../../global.css";
 
-// Empêche la fermeture automatique du splash screen
-SplashScreen.preventAutoHideAsync();
+// Empêche la fermeture automatique du splash screen jusqu'à ce que les polices soient chargées et que l'application soit prête.
+SplashScreen.preventAutoHideAsync().catch(() => {
+	// Ignore les erreurs, car cela peut échouer sur certaines plateformes ou dans certains scénarios (ex: redémarrage rapide)
+});
 
 /**
  * Composant intermédiaire pour accéder au ThemeContext
@@ -22,7 +24,7 @@ function AppContent() {
 	return (
 		<>
 			<Slot />
-			<StatusBar style={'light'} />
+			<StatusBar style="auto" />
 		</>
 	);
 }

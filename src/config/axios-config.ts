@@ -32,6 +32,7 @@ axiosInstance.interceptors.response.use(
     async (error) => {
         if (error.response && error.response.status === 401) {
             await SecureStorage.deleteItemAsync('session');
+            await SecureStorage.deleteItemAsync('user');
 
             router.replace('/login');
         }

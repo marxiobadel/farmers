@@ -106,6 +106,7 @@ export default function BuildingsScreen() {
             }
 
             // Invalider le cache pour forcer React Query à recharger la liste à jour
+            await queryClient.invalidateQueries({ queryKey: ['site', user?.id] });
             await queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
             
             setIsModalVisible(false);
@@ -132,6 +133,7 @@ export default function BuildingsScreen() {
         try {
             await axiosInstance.delete(`buildings/${building.id}`);
             // Rafraîchir la liste via React Query
+            await queryClient.invalidateQueries({ queryKey: ['site', user?.id] });
             await queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
         } catch (error) {
             Alert.alert("Erreur", "Impossible de supprimer ce bâtiment.");
@@ -230,7 +232,7 @@ export default function BuildingsScreen() {
     }
 
     return (
-        <SafeAreaView edges={["top"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <SafeAreaView edges={["top", 'bottom']} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
             {/* HEADER */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">

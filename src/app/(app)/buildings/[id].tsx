@@ -4,64 +4,41 @@ import axiosInstance from "@/config/axios-config";
 import { calculateCurrentAge, formatDate, formatDateForDisplay } from "@/constants/utils";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
-import { Batch, Breed } from "@/types";
+import { useBuildingBreeds, useCurrentSite } from "@/hooks/api/use-site";
+import { Batch } from "@/types";
 import { Feather } from '@expo/vector-icons';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RelativePathString, Stack, router, useLocalSearchParams } from "expo-router";
 import { MotiView } from "moti";
-import { useEffect, useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function BuildingDetailsScreen() {
     const { id } = useLocalSearchParams();
-    const { user, updateUser } = useSession();
+    const { user } = useSession();
     const { currentTheme } = useTheme();
     const isDark = currentTheme === 'dark';
     const insets = useSafeAreaInsets();
+    const queryClient = useQueryClient();
 
-    // --- RÉCUPÉRATION DU BÂTIMENT ---
+    // --- HOOKS DE DONNÉES (React Query) ---
+    const { data: currentSite, isLoading: isSiteLoading } = useCurrentSite();
+
     const building = useMemo(() => {
-        if (!user?.site?.buildings || !id) return null;
-        return user.site.buildings.find(b => b.id.toString() === id.toString());
-    }, [user, id]);
+        if (!currentSite?.buildings || !id) return null;
+        return currentSite.buildings.find(b => b.id.toString() === id.toString());
+    }, [currentSite, id]);
+
+    // Utilisation du nouveau hook personnalisé pour les races
+    const { data: breeds = [] } = useBuildingBreeds(building?.id);
 
     // --- ÉTATS POUR LA MODALE DE BANDE ---
     const [isBatchModalVisible, setIsBatchModalVisible] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
     const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
     const [showBreedDropdown, setShowBreedDropdown] = useState(false);
-    const [breeds, setBreeds] = useState<Breed[]>([]);
     const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
-
-    const showDatePicker = () => setDatePickerVisibility(true);
-    const hideDatePicker = () => setDatePickerVisibility(false);
-
-    const handleConfirmDate = (date: Date) => {
-        // Formate la date renvoyée par le calendrier en YYYY-MM-DD local
-        // On évite toISOString() direct à cause des décalages horaires (Timezones)
-        const offset = date.getTimezoneOffset()
-        const localDate = new Date(date.getTime() - (offset * 60 * 1000))
-        const formattedDate = localDate.toISOString().split('T')[0];
-
-        setBatchFormData(prev => ({ ...prev, start_date: formattedDate }));
-        hideDatePicker();
-    };
-
-    useEffect(() => {
-        const fetchBreeds = async () => {
-            if (!building?.id) return;
-            try {
-                const response = await axiosInstance.get(`buildings/${building.id}/breeds`);
-
-                setBreeds(response.data?.data || response.data || []);
-            } catch (error: any) {
-                console.error("Erreur lors de la récupération des races :", error);
-            }
-        };
-
-        fetchBreeds();
-    }, [building?.id]);
 
     const [batchFormData, setBatchFormData] = useState({
         initial_quantity: '',
@@ -69,6 +46,65 @@ export default function BuildingDetailsScreen() {
         start_date: new Date().toISOString().split('T')[0],
         status: 'active',
         age: '0'
+    });
+
+    // --- GESTION DES DATES ---
+    const showDatePicker = () => setDatePickerVisibility(true);
+    const hideDatePicker = () => setDatePickerVisibility(false);
+
+    const handleConfirmDate = (date: Date) => {
+        const offset = date.getTimezoneOffset();
+        const localDate = new Date(date.getTime() - (offset * 60 * 1000));
+        const formattedDate = localDate.toISOString().split('T')[0];
+
+        setBatchFormData(prev => ({ ...prev, start_date: formattedDate }));
+        hideDatePicker();
+    };
+
+    // --- MUTATIONS REACT QUERY ---
+    const createBatch = useMutation({
+        mutationFn: async (payload: any) => {
+            const { data } = await axiosInstance.post('batches', payload);
+            return data;
+        },
+        onSuccess: () => {
+            // Force React Query à re-fetch les données du site et la liste des bâtiments
+            queryClient.invalidateQueries({ queryKey: ['site'] }); 
+            queryClient.invalidateQueries({ queryKey: ['site-buildings'] });
+            setIsBatchModalVisible(false);
+        },
+        onError: (error: any) => {
+            Alert.alert("Erreur", error?.response?.data?.message || "Impossible d'enregistrer la bande.");
+        }
+    });
+
+    const updateBatch = useMutation({
+        mutationFn: async ({ batchId, payload }: { batchId: number, payload: any }) => {
+            const { data } = await axiosInstance.put(`batches/${batchId}`, payload);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['site', user?.id] });
+            queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
+            setIsBatchModalVisible(false);
+        },
+        onError: (error: any) => {
+            Alert.alert("Erreur", error?.response?.data?.message || "Impossible d'enregistrer la bande.");
+        }
+    });
+
+    const deleteBatch = useMutation({
+        mutationFn: async (batchId: number) => {
+            const { data } = await axiosInstance.delete(`batches/${batchId}`);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['site', user?.id] });
+            queryClient.invalidateQueries({ queryKey: ['site-buildings', user?.site?.id] });
+        },
+        onError: () => {
+            Alert.alert("Erreur", "Impossible de supprimer cette bande.");
+        }
     });
 
     // --- ACTIONS SUR LES BANDES ---
@@ -96,75 +132,26 @@ export default function BuildingDetailsScreen() {
         setIsBatchModalVisible(true);
     };
 
-    const handleSaveBatch = async () => {
+    const handleSaveBatch = () => {
         if (!batchFormData.initial_quantity || !batchFormData.start_date) {
             Alert.alert("Erreur", "Veuillez remplir la quantité et la date de démarrage.");
             return;
         }
 
-        setIsLoading(true);
-        try {
-            const payload = {
-                site_id: user?.site?.id,
-                building_id: building?.id,
-                breed_id: batchFormData.breed_id,
-                initial_quantity: parseInt(batchFormData.initial_quantity, 10),
-                start_date: batchFormData.start_date,
-                status: batchFormData.status,
-                age: parseInt(batchFormData.age, 10) || 0
-            };
+        const payload = {
+            site_id: currentSite?.id,
+            building_id: building?.id,
+            breed_id: batchFormData.breed_id,
+            initial_quantity: parseInt(batchFormData.initial_quantity, 10),
+            start_date: batchFormData.start_date,
+            status: batchFormData.status,
+            age: parseInt(batchFormData.age, 10) || 0
+        };
 
-            let savedBatch: Batch | null = null;
-            let updatedBatches = building?.batches ? [...building.batches] : [];
-
-            if (editingBatch) {
-                const response = await axiosInstance.put(`batches/${editingBatch.id}`, payload);
-                savedBatch = response.data?.data || response.data;
-                if (savedBatch && savedBatch.id) {
-                    updatedBatches = updatedBatches.map(b => b.id === editingBatch.id ? (savedBatch as Batch) : b);
-                }
-            } else {
-                const response = await axiosInstance.post('batches', payload);
-                savedBatch = response.data?.data || response.data;
-                if (savedBatch && savedBatch.id) {
-                    updatedBatches.push(savedBatch as Batch);
-                }
-            }
-
-            if (!savedBatch || savedBatch.initial_quantity === undefined) {
-                Alert.alert("Erreur", "Réponse inattendue du serveur.");
-                return;
-            }
-
-            // Mettre à jour le bâtiment global avec la nouvelle liste de bandes
-            if (user && user.site && building) {
-                // Recalculer l'occupation du bâtiment
-                const newCurrentQuantity = updatedBatches
-                    .filter(b => b.status === 'active')
-                    .reduce((total, b) => total + (b.current_quantity || b.initial_quantity), 0);
-
-                const updatedBuilding = {
-                    ...building,
-                    batches: updatedBatches,
-                    current_quantity: newCurrentQuantity
-                };
-
-                const updatedBuildingsList = user.site.buildings.map(b =>
-                    b.id === building.id ? updatedBuilding : b
-                );
-
-                await updateUser({ ...user, site: { ...user.site, buildings: updatedBuildingsList } });
-            }
-
-            setIsBatchModalVisible(false);
-        } catch (error: any) {
-            if (error.response && error.response.data && error.response.data.message) {
-                Alert.alert("Erreur", error.response.data.message);
-            } else {
-                Alert.alert("Erreur", "Impossible d'enregistrer la bande.");
-            }
-        } finally {
-            setIsLoading(false);
+        if (editingBatch) {
+            updateBatch.mutate({ batchId: editingBatch.id, payload });
+        } else {
+            createBatch.mutate(payload);
         }
     };
 
@@ -174,49 +161,29 @@ export default function BuildingDetailsScreen() {
             `Êtes-vous sûr de vouloir supprimer la bande #${batch.id} ? Cette action supprimera tous les rapports et pesées associés.`,
             [
                 { text: "Annuler", style: "cancel" },
-                { text: "Oui, supprimer", style: "destructive", onPress: () => handleDeleteBatch(batch) }
+                { text: "Oui, supprimer", style: "destructive", onPress: () => deleteBatch.mutate(batch.id) }
             ]
         );
     };
 
-    const handleDeleteBatch = async (batch: Batch) => {
-        try {
-            await axiosInstance.delete(`batches/${batch.id}`);
+    // --- GESTION DES ERREURS ET CHARGEMENT ---
+    if (isSiteLoading && !building) {
+        return (
+            <View className={`flex-1 justify-center items-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+                <ActivityIndicator size="large" color="#10B981" />
+            </View>
+        );
+    }
 
-            if (user && user.site && building) {
-                const updatedBatches = building.batches?.filter(b => b.id !== batch.id) || [];
-
-                const newCurrentQuantity = updatedBatches
-                    .filter(b => b.status === 'active')
-                    .reduce((total, b) => total + (b.current_quantity || b.initial_quantity), 0);
-
-                const updatedBuilding = {
-                    ...building,
-                    batches: updatedBatches,
-                    current_quantity: newCurrentQuantity
-                };
-
-                const updatedBuildingsList = user.site.buildings.map(b =>
-                    b.id === building.id ? updatedBuilding : b
-                );
-
-                await updateUser({ ...user, site: { ...user.site, buildings: updatedBuildingsList } });
-            }
-        } catch (error) {
-            Alert.alert("Erreur", "Impossible de supprimer cette bande.");
-        }
-    };
-
-    // --- GESTION DES ERREURS 404 ---
     if (!building) {
         return (
-            <SafeAreaView className={`flex-1 justify-center items-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+            <View className={`flex-1 justify-center items-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`} style={{ paddingTop: insets.top }}>
                 <Stack.Screen options={{ headerShown: false }} />
                 <Text className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Bâtiment introuvable</Text>
                 <TouchableOpacity onPress={() => router.back()} className="mt-8 px-6 py-3 bg-emerald-600 rounded-xl">
                     <Text className="text-white font-bold">Retour</Text>
                 </TouchableOpacity>
-            </SafeAreaView>
+            </View>
         );
     }
 
@@ -224,11 +191,13 @@ export default function BuildingDetailsScreen() {
     const sortedBatches = building.batches ? [...building.batches].sort((a, b) => b.id - a.id) : [];
 
     return (
-        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <View 
+            className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}
+            style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+        >
             {/* HEADER PROFESSIONNEL */}
             <View className="px-6 pt-6 pb-4">
                 <View className="flex-row justify-between items-center">
-                    {/* Gauche : Bouton retour */}
                     <View className="flex-row items-center flex-1">
                         <TouchableOpacity 
                             onPress={() => router.back()} 
@@ -244,7 +213,6 @@ export default function BuildingDetailsScreen() {
                         </View>
                     </View>
 
-                    {/* Droite : Bouton d'options (ex: Paramètres du bâtiment) */}
                     <TouchableOpacity className={`w-10 h-10 rounded-full items-center justify-center ${isDark ? 'bg-gray-800' : 'bg-gray-200'}`}>
                         <Feather name="more-vertical" size={18} color={isDark ? '#D1D5DB' : '#4B5563'} />
                     </TouchableOpacity>
@@ -353,8 +321,7 @@ export default function BuildingDetailsScreen() {
                                         className={`w-full h-14 border rounded-xl px-4 flex-row items-center justify-between ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'} ${showBreedDropdown ? 'border-emerald-600' : ''}`}
                                     >
                                         <Text className={`text-base ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                                            {/* On cherche dans le tableau dynamique */}
-                                            {breeds.find(b => b.id === batchFormData.breed_id)?.name || "Sélectionner..."}
+                                            {breeds.find((b: any) => b.id === batchFormData.breed_id)?.name || "Sélectionner..."}
                                         </Text>
                                         <Feather name={showBreedDropdown ? "chevron-up" : "chevron-down"} size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
                                     </TouchableOpacity>
@@ -365,8 +332,7 @@ export default function BuildingDetailsScreen() {
                                             className={`absolute top-[84px] left-0 right-0 rounded-xl border overflow-hidden shadow-xl ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}
                                             style={{ elevation: 10, zIndex: 999 }}
                                         >
-                                            {/* On boucle sur les races récupérées */}
-                                            {breeds.map((breed, index) => (
+                                            {breeds.map((breed: any, index: number) => (
                                                 <TouchableOpacity
                                                     key={breed.id}
                                                     onPress={() => { setBatchFormData(prev => ({ ...prev, breed_id: breed.id })); setShowBreedDropdown(false); }}
@@ -379,7 +345,6 @@ export default function BuildingDetailsScreen() {
                                                 </TouchableOpacity>
                                             ))}
 
-                                            {/* Affichage s'il n'y a aucune race correspondante en base */}
                                             {breeds.length === 0 && (
                                                 <View className="px-4 py-4 items-center">
                                                     <Text className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Aucune race trouvée pour ce bâtiment.</Text>
@@ -388,7 +353,8 @@ export default function BuildingDetailsScreen() {
                                         </MotiView>
                                     )}
                                 </View>
-                                {/* QUANTITÉ ET DATE - zIndex bas */}
+                                
+                                {/* QUANTITÉ ET DATE */}
                                 <View style={{ zIndex: 1 }}>
                                     <Text className={`text-sm font-bold mb-2 ml-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Quantité initiale</Text>
                                     <Input placeholder="Ex: 1000" keyboardType="numeric" value={batchFormData.initial_quantity} onChangeText={(text) => setBatchFormData(prev => ({ ...prev, initial_quantity: text }))} />
@@ -411,13 +377,11 @@ export default function BuildingDetailsScreen() {
                                             className={`w-full h-14 border rounded-xl px-4 flex-row items-center justify-between ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'}`}
                                         >
                                             <Text className={`text-base ${batchFormData.start_date ? (isDark ? 'text-white' : 'text-gray-900') : (isDark ? 'text-gray-400' : 'text-gray-400')}`}>
-                                                {/* On utilise notre fonction ici 👇 */}
                                                 {formatDateForDisplay(batchFormData.start_date)}
                                             </Text>
                                             <Feather name="calendar" size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
                                         </TouchableOpacity>
 
-                                        {/* Modale native */}
                                         <DateTimePickerModal
                                             isVisible={isDatePickerVisible}
                                             mode="date"
@@ -436,7 +400,6 @@ export default function BuildingDetailsScreen() {
                                         <View className="flex-1 mr-4">
                                             <Text className={`text-base font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Statut de la bande</Text>
                                             <Text className={`text-xs mt-0.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                {/* Changement du texte descriptif */}
                                                 {batchFormData.status === 'active' ? 'En cours (Élevage actif)' : 'Inactive (Clôturée / Vendue)'}
                                             </Text>
                                         </View>
@@ -449,7 +412,11 @@ export default function BuildingDetailsScreen() {
                                     </View>
 
                                     <View className="mt-6">
-                                        <Button title={editingBatch ? "Enregistrer" : "Créer la bande"} onPress={handleSaveBatch} loading={isLoading} />
+                                        <Button 
+                                            title={editingBatch ? "Enregistrer" : "Créer la bande"} 
+                                            onPress={handleSaveBatch} 
+                                            loading={createBatch.isPending || updateBatch.isPending} 
+                                        />
                                     </View>
                                 </View>
                             </ScrollView>
@@ -457,7 +424,7 @@ export default function BuildingDetailsScreen() {
                     </MotiView>
                 </KeyboardAvoidingView>
             </Modal>
-        </SafeAreaView>
+        </View>
     );
 }
 
@@ -481,7 +448,7 @@ function BatchRowCard({ batch, index, isDark, onEdit, onDelete }: { batch: Batch
         <MotiView from={{ opacity: 0, translateX: -20 }} animate={{ opacity: 1, translateX: 0 }} transition={{ delay: index * 50, type: 'spring', damping: 20 }}>
             <TouchableOpacity
                 activeOpacity={0.7}
-                onPress={() => router.push(`/batches/${batch.id}` as RelativePathString)} // Navigation future vers le détail d'une bande
+                onPress={() => router.push(`/batches/${batch.id}` as RelativePathString)} 
                 className={`p-4 mb-3 rounded-2xl border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}
             >
                 <View className="flex-row items-start justify-between">
@@ -504,7 +471,6 @@ function BatchRowCard({ batch, index, isDark, onEdit, onDelete }: { batch: Batch
                         </View>
                     </View>
 
-                    {/* ACTIONS SUR LA CARTE (Modifier / Supprimer) */}
                     <View className="flex-row items-center space-x-2">
                         <TouchableOpacity onPress={onEdit} className={`w-8 h-8 rounded-full items-center justify-center mr-2 ${isDark ? 'bg-gray-700' : 'bg-gray-100'}`}>
                             <Feather name="edit-2" size={14} color={isDark ? '#D1D5DB' : '#4B5563'} />
@@ -515,7 +481,6 @@ function BatchRowCard({ batch, index, isDark, onEdit, onDelete }: { batch: Batch
                     </View>
                 </View>
 
-                {/* BARRE INFÉRIEURE : POPULATION */}
                 <View className="flex-row mt-3 pt-3 border-t items-center justify-between border-gray-100 dark:border-gray-700">
                     <Text className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Date: {batch.start_date ? formatDate(batch.start_date) : 'N/A'}</Text>
                     <View className="flex-row items-center">

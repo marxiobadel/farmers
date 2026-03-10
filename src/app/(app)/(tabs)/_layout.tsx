@@ -44,15 +44,14 @@ export default function TabsLayout() {
                 tabBarIcon: ({color, size}) => (
                     <MaterialIcons name="person" size={size} color={color} />
                 ),
-                headerShown: true,
-                headerTitle: 'Profil personnel'
+                headerShown: false,
             }} />
             <Tabs.Screen name="setting" options={{ 
                 title: "Paramètres",
                 tabBarIcon: ({color, size}) => (
                     <MaterialIcons name="settings" size={size} color={color} />
                 ),
-                headerShown: true,
+                headerShown: false,
             }} />
         </Tabs>
     );

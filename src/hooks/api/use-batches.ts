@@ -65,6 +65,8 @@ export function useDeleteBatchRecord(batchId: string) {
                     "Mode Hors Ligne", 
                     "La suppression a été mise en attente. Elle sera effective au retour d'internet."
                 );
+
+                return;
             }
 
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
@@ -96,6 +98,8 @@ export function useCreateBatchRecord(batchId: string) {
                     "Mode Hors Ligne", 
                     "Le relevé a été sauvegardé dans le téléphone. Il sera envoyé automatiquement au retour d'internet."
                 );
+
+                return;
             }
 
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
@@ -143,6 +147,8 @@ export function useUpdateBatchRecord(batchId: string) {
                     "Mode Hors Ligne", 
                     "La modification a été sauvegardée. Elle sera envoyée au retour d'internet."
                 );
+
+                return;
             }
             // Invalider le cache pour forcer le rafraîchissement au retour du réseau
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
@@ -204,6 +210,8 @@ export function useCreateBatchWeighing(batchId: string) {
                     "Mode Hors Ligne", 
                     "La pesée a été sauvegardée dans le téléphone. Elle sera envoyée automatiquement au retour d'internet."
                 );
+
+                return;
             }
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
             queryClient.invalidateQueries({ queryKey: ['batch-weighings', batchId] });
@@ -238,6 +246,8 @@ export function useUpdateBatchWeighing(batchId: string) {
                     "Mode Hors Ligne", 
                     "La modification a été mise en attente de synchronisation."
                 );
+
+                return;
             }
 
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });
@@ -273,6 +283,8 @@ export function useDeleteBatchWeighing(batchId: string) {
                     "Mode Hors Ligne", 
                     "La suppression de la pesée sera effectuée dès le retour d'internet."
                 );
+
+                return;
             }
 
             queryClient.invalidateQueries({ queryKey: ['batch', batchId] });

@@ -51,7 +51,7 @@ const RecordsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: boo
     return (
         <ScrollView className="flex-1 px-5 pt-2" showsVerticalScrollIndicator={false}>
             <View className={`p-5 mt-4 rounded-2xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
-                
+
                 <View className="flex-row items-center justify-between mb-5 pb-4 border-b border-gray-100 dark:border-gray-700">
                     <View className="flex-row items-center">
                         <View className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 items-center justify-center mr-3">
@@ -85,7 +85,7 @@ const RecordsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: boo
             </View>
 
             {/* BOUTON VOIR TOUT LES RELEVÉS */}
-            <TouchableOpacity 
+            <TouchableOpacity
                 onPress={() => router.push(`/batches/${batch?.id}/records` as RelativePathString)}
                 className={`mt-4 mb-8 flex-row items-center justify-center p-4 rounded-xl border ${isDark ? 'border-blue-900/30 bg-blue-900/10' : 'border-blue-100 bg-blue-50'}`}
             >
@@ -132,23 +132,23 @@ const WeighingsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: b
 
         gapUI = {
             text: `${isPositive ? '+' : ''}${gapValue.toFixed(2)} g`,
-            bgClass: isPositive 
-                ? 'bg-emerald-50 dark:bg-emerald-900/30' 
-                : isNegative 
-                    ? 'bg-red-50 dark:bg-red-900/30' 
+            bgClass: isPositive
+                ? 'bg-emerald-50 dark:bg-emerald-900/30'
+                : isNegative
+                    ? 'bg-red-50 dark:bg-red-900/30'
                     : 'bg-gray-100 dark:bg-gray-800',
-            textClass: isPositive 
-                ? 'text-emerald-600 dark:text-emerald-400' 
-                : isNegative 
-                    ? 'text-red-600 dark:text-red-400' 
+            textClass: isPositive
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : isNegative
+                    ? 'text-red-600 dark:text-red-400'
                     : 'text-gray-600 dark:text-gray-400'
         };
     }
 
     return (
-       <ScrollView className="flex-1 px-5 pt-2" showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1 px-5 pt-2" showsVerticalScrollIndicator={false}>
             <View className={`p-5 mt-4 rounded-2xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
-                
+
                 <View className="flex-row items-center justify-between mb-5 pb-4 border-b border-gray-100 dark:border-gray-700">
                     <View className="flex-row items-center">
                         <View className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 items-center justify-center mr-3">
@@ -169,7 +169,7 @@ const WeighingsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: b
                 <View className="flex-row flex-wrap justify-between items-start">
                     <DetailStat label="Poids moyen" value={`${Number(latestSession.average_weight).toFixed(2)} g`} isDark={isDark} />
                     <DetailStat label="Uniformité" value={`${Number(latestSession.uniformity_score).toFixed(2)} %`} isDark={isDark} />
-                    
+
                     <View className="w-[48%] mb-4 items-start">
                         <Text className={`text-xs mb-1.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Gap</Text>
                         <View className={`px-2.5 py-1 rounded-md ${gapUI.bgClass}`}>
@@ -191,7 +191,7 @@ const WeighingsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: b
             </View>
 
             {/* BOUTON VOIR TOUTES LES PESÉES */}
-            <TouchableOpacity 
+            <TouchableOpacity
                 onPress={() => router.push(`/batches/${batch?.id}/weighings` as RelativePathString)}
                 className={`mt-4 mb-8 flex-row items-center justify-center p-4 rounded-xl border ${isDark ? 'border-emerald-900/30 bg-emerald-900/10' : 'border-emerald-100 bg-emerald-50'}`}
             >
@@ -209,7 +209,7 @@ const WeighingsRoute = ({ batch, isDark }: { batch: Batch | undefined, isDark: b
 // ==========================================
 export default function BatchDetails() {
     const { id } = useLocalSearchParams<{ id: string }>();
- 
+
     const { currentTheme } = useTheme();
     const isDark = currentTheme === 'dark';
 
@@ -223,12 +223,15 @@ export default function BatchDetails() {
     const { data: batch, isLoading, isError } = useBatch(id);
 
     const metrics = useMemo(() => {
-        if (!batch) return null;
-        const mortalityRate = batch.initial_quantity > 0 ? ((batch.total_mortality / batch.initial_quantity) * 100) : 0;
+        const totalMortality = batch?.total_mortality || 0;
+        const totalFeed = batch?.total_feed_consumed || 0;
+
+        const mortalityRate = (batch?.initial_quantity || 0) > 0 ? ((totalMortality / (batch?.initial_quantity || 1)) * 100) : 0;
+
         return {
             mortalityRate: mortalityRate.toFixed(1),
             survivalRate: (100 - mortalityRate).toFixed(1),
-            feedPerBird: batch.current_quantity > 0 ? ((batch.total_feed_consumed * 1000) / batch.current_quantity).toFixed(0) : '0',
+            feedPerBird: (batch?.current_quantity || 0) > 0 ? ((totalFeed * 1000) / (batch?.current_quantity || 1)).toFixed(0) : '0',
         };
     }, [batch]);
 
@@ -270,7 +273,7 @@ export default function BatchDetails() {
             {/* Haut de la page statique (KPIs) */}
             <View className="px-5 pt-5 pb-2">
                 <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                    Race : <Text className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{batch.breed?.name}</Text>  |  
+                    Race : <Text className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{batch.breed?.name}</Text>  |
                     Âge actuel : <Text className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{currentAge} jours</Text>
                 </Text>
 

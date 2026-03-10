@@ -88,7 +88,10 @@ export default function DailyRecordsHub() {
     }
 
     return (
-        <SafeAreaView edges={["top", 'bottom']} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <View
+            className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}
+            style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+        >
             <View className={`px-6 py-4 flex-row items-center justify-between bg-white dark:bg-gray-800 shadow-sm z-10 rounded-b-3xl`}>
                 <TouchableOpacity onPress={() => router.back()} className={`w-10 h-10 items-center justify-center rounded-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'}`}>
                     <Feather name="arrow-left" size={20} color={isDark ? '#FFF' : '#111827'} />
@@ -345,6 +348,6 @@ export default function DailyRecordsHub() {
                     </TouchableOpacity>
                 </MotiView>
             )}
-        </SafeAreaView>
+        </View>
     );
 }

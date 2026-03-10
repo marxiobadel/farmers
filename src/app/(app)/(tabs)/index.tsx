@@ -24,7 +24,7 @@ export default function HomeDashboard() {
         // Force l'affichage du skeleton pendant exactement 3 secondes
         const timer = setTimeout(() => {
             setIsSimulatingLoad(false);
-        }, 3000);
+        }, 1000);
 
         return () => clearTimeout(timer);
     }, []);
@@ -133,7 +133,7 @@ export default function HomeDashboard() {
                         <QuickAction icon="home" label="Bâtiments" color="#3B82F6" route="/buildings" />
                         <QuickAction icon="edit-3" label="Rapport Jour." color="#10B981" route="/records" />
                         <QuickAction icon="bar-chart-2" label="Pesée" color="#8B5CF6" route="/weighings" />
-                        <QuickAction icon="settings" label="Gérer Ferme" color="#64748B" route="/" />
+                        <QuickAction icon="settings" label="Gérer Ferme" color="#64748B" route="/settings" />
                     </View>
                 </MotiView>
 

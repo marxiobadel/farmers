@@ -67,7 +67,7 @@ export default function WeighingHub() {
 
         // 1. Extraire tous les poids
         const weights = latestWeighing.weightSamples.map(s => s.weight_value);
-        
+
         // 2. Trouver le minimum et le maximum
         const minWeight = Math.min(...weights);
         const maxWeight = Math.max(...weights);
@@ -97,7 +97,7 @@ export default function WeighingHub() {
         weights.forEach(w => {
             let binIndex = Math.floor((w - minWeight) / binSize);
             // Sécurité pour le poids maximum absolu
-            if (binIndex >= numBins) binIndex = numBins - 1; 
+            if (binIndex >= numBins) binIndex = numBins - 1;
             bins[binIndex]++;
         });
 
@@ -105,11 +105,11 @@ export default function WeighingHub() {
         return bins.map((count, i) => {
             const binStart = minWeight + (i * binSize);
             const binEnd = binStart + binSize - 1;
-            
+
             return {
                 value: count,
                 // Label de l'axe X (ex: "1200-1250")
-                label: `${binStart}-${binEnd}`, 
+                label: `${binStart}-${binEnd}`,
                 frontColor: '#8B5CF6',
                 // N'afficher le label au-dessus que s'il y a des sujets dans cette tranche
                 topLabelComponent: () => (
@@ -126,7 +126,7 @@ export default function WeighingHub() {
         if (chartData.length === 0) return 10;
         const max = Math.max(...chartData.map(d => d.value));
         // On ajoute 20% de marge en haut pour que le texte (topLabelComponent) ne soit pas coupé
-        return Math.ceil(max + (max * 0.2)) + 1; 
+        return Math.ceil(max + (max * 0.2)) + 1;
     }, [chartData]);
 
     if (isLoading) {
@@ -138,7 +138,10 @@ export default function WeighingHub() {
     }
 
     return (
-        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <View
+            className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}
+            style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+        >
             {/* --- HEADER --- */}
             <View className={`px-6 py-4 flex-row items-center justify-between bg-white dark:bg-gray-800 shadow-sm z-10 rounded-b-3xl`}>
                 <TouchableOpacity onPress={() => router.back()} className={`w-10 h-10 items-center justify-center rounded-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'}`}>
@@ -255,10 +258,10 @@ export default function WeighingHub() {
                                         <View className="w-1/3 items-end">
                                             <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Écart</Text>
                                             <Text className={`text-lg font-black ${latestWeighing.gap < -50 ? 'text-red-500' :
-                                                    (latestWeighing.gap > 50 ? 'text-emerald-500' : (isDark ? 'text-gray-100' : 'text-gray-800'))
+                                                (latestWeighing.gap > 50 ? 'text-emerald-500' : (isDark ? 'text-gray-100' : 'text-gray-800'))
                                                 }`}>
-                                                    {latestWeighing.gap ? 
-                                                    <>{latestWeighing.gap > 0 ? '+' : ''}{Number(latestWeighing.gap).toFixed(1)} g</> : 
+                                                {latestWeighing.gap ?
+                                                    <>{latestWeighing.gap > 0 ? '+' : ''}{Number(latestWeighing.gap).toFixed(1)} g</> :
                                                     <>--</>
                                                 }
                                             </Text>
@@ -310,11 +313,11 @@ export default function WeighingHub() {
                                     <Text className={`text-[10px] italic mb-6 text-center ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                                         Effectif par tranche de poids (en grammes)
                                     </Text>
-                                    
+
                                     <BarChart
                                         data={chartData}
                                         // isScrollable a été supprimé, la librairie gère ça automatiquement !
-                                        maxValue={maxFrequency} 
+                                        maxValue={maxFrequency}
                                         height={200}
                                         barWidth={32}
                                         spacing={24}
@@ -363,6 +366,6 @@ export default function WeighingHub() {
                     </TouchableOpacity>
                 </MotiView>
             )}
-        </SafeAreaView>
+        </View>
     );
 }

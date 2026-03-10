@@ -1,7 +1,7 @@
 import axiosInstance from "@/config/axios-config";
 import { useSession } from "@/context/auth-context";
-import { Building, PaginatedResponse, Site } from "@/types";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Breed, Building, PaginatedResponse, Site } from "@/types";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export function useCurrentSite() {
     const { user } = useSession();
@@ -42,5 +42,40 @@ export function useSiteBuildings() {
             return undefined; 
         },
         enabled: !!user, // Ne lance la requête que si l'utilisateur est connecté
+    });
+}
+
+export function useBuildingBreeds(buildingId?: number) {
+    return useQuery({
+        queryKey: ['building-breeds', buildingId],
+        queryFn: async (): Promise<Breed[]> => {
+            const response = await axiosInstance.get(`buildings/${buildingId}/breeds`);
+            return response.data?.data || response.data || [];
+        },
+        enabled: !!buildingId, // Ne s'exécute que si l'ID du bâtiment est défini
+    });
+}
+
+export function useSettings() {
+    return useQuery({
+        queryKey: ['settings'],
+        queryFn: async () => {
+            const response = await axiosInstance.get('settings');
+            return response.data.settings; 
+        }
+    });
+}
+
+export function useUpdateSettings() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (payload: any) => {
+            // Utilisez POST ou PUT selon la configuration de votre route Laravel
+            const response = await axiosInstance.post('settings', payload); 
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['settings'] });
+        }
     });
 }
