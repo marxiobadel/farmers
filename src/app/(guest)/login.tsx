@@ -149,11 +149,13 @@ export default function Login() {
                             href={'/'} 
                             onPress={(e) => {
                                 e.preventDefault();
-                                
+
+                                const message = 'Cette fonctionnalité ne vous est pas reservée.';
+
                                 if (Platform.OS === 'android') {
-                                    ToastAndroid.show('Cette fonctionnalité ne vous est pas reservée.', ToastAndroid.BOTTOM);
+                                    ToastAndroid.show(message, ToastAndroid.BOTTOM);
                                 } else {
-                                    Alert.alert('Infos !', 'Cette fonctionnalité ne vous est pas reservée.');
+                                    Alert.alert('Infos !', message);
                                 }
                             }} 
                             className="text-base font-bold text-emerald-600 dark:text-emerald-500">
