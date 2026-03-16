@@ -21,6 +21,8 @@ export default function GuestLayout() {
     return (
         <Stack screenOptions={{ animation: "slide_from_right", headerShown: false }}>
             <Stack.Screen name="login" />
+            <Stack.Screen name="forgot-password" />
+            <Stack.Screen name="reset-password" />
         </Stack>
     );
 }

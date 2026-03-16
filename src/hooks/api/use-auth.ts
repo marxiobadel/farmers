@@ -19,3 +19,21 @@ export function useLogin() {
         },
     });
 }
+
+export function useForgotPassword() {
+    return useMutation({
+        mutationFn: async (data: { email: string }) => {
+            const response = await axiosInstance.post('forgot-password', data);
+            return response.data;
+        }
+    });
+}
+
+export function useResetPassword() {
+    return useMutation({
+        mutationFn: async (data: Record<'email' | 'token' | 'password' | 'password_confirmation', string>) => {
+            const response = await axiosInstance.post('reset-password', data);
+            return response.data;
+        }
+    });
+}
