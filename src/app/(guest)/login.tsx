@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import axios from "axios";
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, ToastAndroid, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
@@ -145,7 +145,18 @@ export default function Login() {
                         <Text className={`text-base ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                             Nouveau sur l'appli ?{' '}
                         </Text>
-                        <Link href={"/"} className="text-base font-bold text-emerald-600 dark:text-emerald-500">
+                        <Link 
+                            href={'/'} 
+                            onPress={(e) => {
+                                e.preventDefault();
+                                
+                                if (Platform.OS === 'android') {
+                                    ToastAndroid.show('Cette fonctionnalité ne vous est pas reservée.', ToastAndroid.BOTTOM);
+                                } else {
+                                    Alert.alert('Infos !', 'Cette fonctionnalité ne vous est pas reservée.');
+                                }
+                            }} 
+                            className="text-base font-bold text-emerald-600 dark:text-emerald-500">
                             Inscrivez-vous
                         </Link>
                     </View>
