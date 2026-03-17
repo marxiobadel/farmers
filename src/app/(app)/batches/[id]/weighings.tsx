@@ -135,7 +135,11 @@ export default function BatchWeighingsScreen() {
 
                 {/* Qualité de la pesée */}
                 <WeighingStat label="Uniformité" value={`${item.uniformity_score}%`} isDark={isDark} />
-                <WeighingStat label="CV" value={`${item.cv}%`} isDark={isDark} />
+                <WeighingStat 
+                    label={item.feed_conversion_ratio ? "CV / IC" : "CV"}
+                    value={item.feed_conversion_ratio ? `${item.cv}% / ${item.feed_conversion_ratio}` : `${item.cv}%`} 
+                    isDark={isDark} 
+                />
             </View>
 
             {/* Pied de la carte : Utilisateur */}

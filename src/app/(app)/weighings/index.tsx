@@ -283,9 +283,11 @@ export default function WeighingHub() {
                                             </Text>
                                         </View>
                                         <View>
-                                            <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>CV</Text>
+                                            <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                {latestWeighing.feed_conversion_ratio ? "CV / IC" : "CV"}
+                                            </Text>
                                             <Text className={`text-sm font-bold ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                {latestWeighing.cv}%
+                                                {latestWeighing.feed_conversion_ratio ? `${latestWeighing.cv}% / ${latestWeighing.feed_conversion_ratio}` : `${latestWeighing.cv}%`} 
                                             </Text>
                                         </View>
                                     </View>
