@@ -90,6 +90,7 @@ export interface WeighingSession {
     average_weight: number;
     uniformity_score: number;
     cv: number;
+    feed_conversion_ratio: number | null;
     standard_deviation: number;
     target_weight_ref: number;
     gap: number;

@@ -1,3 +1,4 @@
+import { formatDate } from "@/constants/utils";
 import { useTheme } from "@/context/theme-context";
 import { useCurrentSite } from "@/hooks/api/use-site";
 import { Batch } from "@/types";
@@ -5,11 +6,9 @@ import { Feather } from '@expo/vector-icons';
 import { router } from "expo-router";
 import { MotiView } from "moti";
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Dimensions, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-
-const screenWidth = Dimensions.get("window").width;
 
 export default function WeighingHub() {
     const { currentTheme } = useTheme();
@@ -231,7 +230,7 @@ export default function WeighingHub() {
                                     <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Dernière Pesée</Text>
                                     <Text className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                                         {latestWeighing
-                                            ? `Date : ${new Date(latestWeighing.date).toLocaleDateString()} (Jour ${latestWeighing.age_in_days})`
+                                            ? `Date : ${formatDate(latestWeighing.date)} (Jour ${latestWeighing.age_in_days})`
                                             : "Aucune pesée pour cette bande"}
                                     </Text>
                                 </View>

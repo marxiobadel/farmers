@@ -1,4 +1,4 @@
-import { PRIMARY_COLOR } from "@/constants/utils";
+import { formatDate, PRIMARY_COLOR } from "@/constants/utils";
 import { useTheme } from "@/context/theme-context";
 import { useCurrentSite } from "@/hooks/api/use-site";
 import { Batch } from "@/types";
@@ -182,7 +182,7 @@ export default function DailyRecordsHub() {
                                     <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Dernier Rapport</Text>
                                     <Text className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                                         {latestRecord
-                                            ? `Date : ${new Date(latestRecord.date).toLocaleDateString()} (Jour ${latestRecord.age_in_days})`
+                                            ? `Date : ${formatDate(latestRecord.date)} (Jour ${latestRecord.age_in_days})`
                                             : "Aucun rapport pour cette bande"}
                                     </Text>
                                 </View>
