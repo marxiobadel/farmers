@@ -40,13 +40,19 @@ export default function BuildingDetailsScreen() {
     const [showBreedDropdown, setShowBreedDropdown] = useState(false);
     const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
 
-    const [batchFormData, setBatchFormData] = useState({
+    // --- NOUVEAU : ÉTATS POUR LA MODALE D'ACTION RAPIDE ---
+    const [isBatchSelectorVisible, setIsBatchSelectorVisible] = useState(false);
+    const [selectedAction, setSelectedAction] = useState<'records' | 'weighings' | null>(null);
+
+    const batchFormDataInitialState = {
         initial_quantity: '',
-        breed_id: 1,
+        breed_id: breeds.length > 0 ? breeds[0].id : 1,
         start_date: new Date().toISOString().split('T')[0],
         status: 'active',
         age: '0'
-    });
+    };
+
+    const [batchFormData, setBatchFormData] = useState(batchFormDataInitialState);
 
     // --- GESTION DES DATES ---
     const showDatePicker = () => setDatePickerVisibility(true);
@@ -68,7 +74,6 @@ export default function BuildingDetailsScreen() {
             return data;
         },
         onSuccess: () => {
-            // Force React Query à re-fetch les données du site et la liste des bâtiments
             queryClient.invalidateQueries({ queryKey: ['site'] }); 
             queryClient.invalidateQueries({ queryKey: ['site-buildings'] });
             setIsBatchModalVisible(false);
@@ -111,11 +116,8 @@ export default function BuildingDetailsScreen() {
     const openAddBatchModal = () => {
         setEditingBatch(null);
         setBatchFormData({
-            initial_quantity: '',
-            breed_id: breeds.length > 0 ? breeds[0].id : 0,
-            start_date: new Date().toISOString().split('T')[0],
-            status: 'active',
-            age: '1'
+            ...batchFormDataInitialState,
+            breed_id: breeds.length > 0 ? breeds[0].id : 0
         });
         setIsBatchModalVisible(true);
     };
@@ -164,6 +166,36 @@ export default function BuildingDetailsScreen() {
                 { text: "Oui, supprimer", style: "destructive", onPress: () => deleteBatch.mutate(batch.id) }
             ]
         );
+    };
+
+    // --- NOUVEAU : GESTION DES ACTIONS RAPIDES ---
+    const activeBatches = useMemo(() => {
+        return building?.batches ? building.batches.filter(b => b.status === 'active') : [];
+    }, [building]);
+
+    const handleQuickAction = (action: 'records' | 'weighings') => {
+        if (activeBatches.length === 0) {
+            Alert.alert("Aucune bande active", "Vous devez avoir au moins une bande en cours dans ce bâtiment pour effectuer cette action.");
+            return;
+        }
+
+        if (activeBatches.length === 1) {
+            // Navigation directe s'il n'y a qu'une seule bande active
+            navigateToQuickAction(action, activeBatches[0].id);
+        } else {
+            // Affichage de la modale de sélection s'il y en a plusieurs
+            setSelectedAction(action);
+            setIsBatchSelectorVisible(true);
+        }
+    };
+
+    const navigateToQuickAction = (action: 'records' | 'weighings', batchId: number) => {
+        setIsBatchSelectorVisible(false);
+        if (action === 'records') {
+            router.push(`/batches/${batchId}/records/create` as RelativePathString);
+        } else if (action === 'weighings') {
+            router.push(`/batches/${batchId}/weighings/create` as RelativePathString);
+        }
     };
 
     // --- GESTION DES ERREURS ET CHARGEMENT ---
@@ -252,12 +284,13 @@ export default function BuildingDetailsScreen() {
                     </View>
                 </MotiView>
 
-                {/* ACTIONS RAPIDES */}
+                {/* NOUVEAU : ACTIONS RAPIDES IMPLÉMENTÉES */}
                 <MotiView from={{ opacity: 0, translateY: 20 }} animate={{ opacity: 1, translateY: 0 }} transition={{ delay: 100, type: 'timing', duration: 400 }} className="flex-row px-6 mt-6 justify-between">
                     <ActionBtn icon="plus-circle" label="Nouv. Bande" color="bg-blue-500" onPress={openAddBatchModal} />
-                    <ActionBtn icon="droplet" label="Eau / Alim." color="bg-amber-500" />
-                    <ActionBtn icon="activity" label="Mortalité" color="bg-red-500" />
-                    <ActionBtn icon="bar-chart-2" label="Pesée" color="bg-purple-500" />
+                    {/* Eau / Alim et Mortalité vont sur le même écran de relevé quotidien (DailyRecord) */}
+                    <ActionBtn icon="droplet" label="Eau / Alim." color="bg-amber-500" onPress={() => handleQuickAction('records')} />
+                    <ActionBtn icon="activity" label="Mortalité" color="bg-red-500" onPress={() => handleQuickAction('records')} />
+                    <ActionBtn icon="bar-chart-2" label="Pesée" color="bg-purple-500" onPress={() => handleQuickAction('weighings')} />
                 </MotiView>
 
                 {/* LISTE DES BANDES */}
@@ -288,6 +321,57 @@ export default function BuildingDetailsScreen() {
                     )}
                 </View>
             </ScrollView>
+
+            {/* --- NOUVEAU : MODALE DE SÉLECTION DE BANDE POUR ACTION RAPIDE --- */}
+            <Modal visible={isBatchSelectorVisible} animationType="fade" transparent={true} onRequestClose={() => setIsBatchSelectorVisible(false)} statusBarTranslucent={true}>
+                <TouchableWithoutFeedback onPress={() => setIsBatchSelectorVisible(false)}>
+                    <View className="absolute inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} />
+                </TouchableWithoutFeedback>
+
+                <View className="flex-1 justify-end" pointerEvents="box-none">
+                    <MotiView
+                        from={{ translateY: 300 }} animate={{ translateY: 0 }} transition={{ type: 'spring', damping: 26, stiffness: 300, mass: 0.5 }}
+                        className={`w-full rounded-t-3xl shadow-2xl border-t ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'}`}
+                        style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+                    >
+                        <View className="items-center pt-3 pb-2">
+                            <View className={`w-12 h-1.5 rounded-full ${isDark ? 'bg-gray-700' : 'bg-gray-300'}`} />
+                        </View>
+
+                        <View className="px-6 pt-2 pb-4">
+                            <View className="flex-row justify-between items-center mb-6">
+                                <Text className={`text-xl font-extrabold ${isDark ? 'text-white' : 'text-gray-900'}`}>Sélectionner une bande</Text>
+                                <TouchableOpacity onPress={() => setIsBatchSelectorVisible(false)} className={`p-2 rounded-full ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                                    <Feather name="x" size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                Pour quelle bande souhaitez-vous ajouter {selectedAction === 'weighings' ? 'une pesée' : 'un relevé'} ?
+                            </Text>
+
+                            <ScrollView className="max-h-[50vh]" showsVerticalScrollIndicator={false}>
+                                {activeBatches.map((batch) => (
+                                    <TouchableOpacity
+                                        key={batch.id}
+                                        onPress={() => selectedAction && navigateToQuickAction(selectedAction, batch.id)}
+                                        className={`p-4 mb-3 rounded-xl border flex-row items-center justify-between ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'}`}
+                                    >
+                                        <View>
+                                            <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Bande #{batch.id}</Text>
+                                            <Text className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                {batch.breed?.name || 'Race'} • Quantité : {batch.current_quantity ?? batch.initial_quantity}
+                                            </Text>
+                                        </View>
+                                        <Feather name="chevron-right" size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </View>
+                    </MotiView>
+                </View>
+            </Modal>
+
 
             {/* MODALE AJOUT/MODIFICATION BANDE */}
             <Modal visible={isBatchModalVisible} animationType="fade" transparent={true} onRequestClose={() => setIsBatchModalVisible(false)} statusBarTranslucent={true}>

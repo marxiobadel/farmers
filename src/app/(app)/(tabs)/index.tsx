@@ -4,7 +4,7 @@ import { useTheme } from "@/context/theme-context";
 import { useCurrentSite } from "@/hooks/api/use-site";
 import { Building } from "@/types";
 import { Feather } from '@expo/vector-icons';
-import { router } from "expo-router";
+import { RelativePathString, router } from "expo-router";
 import { MotiView } from "moti";
 import React, { useEffect, useMemo, useState } from "react";
 import { Image, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
@@ -90,7 +90,7 @@ export default function HomeDashboard() {
             style={{ paddingTop: insets.top }}
         >
             {/* Header */}
-            <View className="px-6 pt-4 pb-6 flex-row justify-between items-center bg-white dark:bg-gray-800 rounded-b-3xl shadow-sm z-10">
+            <View className={`px-6 pt-4 pb-6 flex-row justify-between items-center ${isDark ? 'bg-gray-800' : 'bg-white'} rounded-b-3xl shadow-sm z-10`}>
                 <View className="flex-1">
                     <Text className={`text-sm font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
                         Bienvenue, {user?.fullname} 👋
@@ -105,7 +105,7 @@ export default function HomeDashboard() {
                         </Text>
                     </View>
                 </View>
-                <TouchableOpacity 
+                <TouchableOpacity
                     onPress={() => router.push('/profile')}
                     className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full items-center justify-center border-2 border-emerald-500 overflow-hidden">
                     {user?.avatar_url ? (
@@ -213,7 +213,10 @@ function BuildingCard({ building, isDark }: { building: Building, isDark: boolea
         : 0;
 
     return (
-        <View className={`w-64 p-4 rounded-2xl mr-4 border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
+        <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={(e) => building.is_active ? router.push(`/buildings/${building.id}` as RelativePathString) : e.preventDefault()}
+            className={`w-64 p-4 rounded-2xl mr-4 border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
             <View className="flex-row justify-between items-start mb-3">
                 <View className="bg-emerald-100 dark:bg-emerald-900/40 px-2 py-1 rounded-md">
                     <Text className="text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider">
@@ -256,7 +259,7 @@ function BuildingCard({ building, isDark }: { building: Building, isDark: boolea
                     {building.batches?.length || 0}
                 </Text>
             </View>
-        </View>
+        </TouchableOpacity>
     );
 }
 

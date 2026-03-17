@@ -1,12 +1,12 @@
 import { PRIMARY_COLOR } from "@/constants/utils";
+import { useTheme } from "@/context/theme-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { useColorScheme } from "react-native";
 import colors from "tailwindcss/colors"; // Import the Tailwind palette
 
 export default function TabsLayout() {
-    const colorScheme = useColorScheme();
-    const isDark = colorScheme === 'dark';
+    const { currentTheme } = useTheme();
+    const isDark = currentTheme === 'dark';
 
     return (
         <Tabs

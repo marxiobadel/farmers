@@ -1,7 +1,7 @@
 import axiosInstance from "@/config/axios-config";
 import { useSession } from "@/context/auth-context";
-import { Breed, Building, PaginatedResponse, Site } from "@/types";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Breed, Building, Faq, PaginatedResponse, Site } from "@/types";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 export function useCurrentSite() {
     const { user } = useSession();
@@ -56,26 +56,13 @@ export function useBuildingBreeds(buildingId?: number) {
     });
 }
 
-export function useSettings() {
+export function useFaqs() {
     return useQuery({
-        queryKey: ['settings'],
-        queryFn: async () => {
-            const response = await axiosInstance.get('settings');
-            return response.data.settings; 
-        }
-    });
-}
-
-export function useUpdateSettings() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async (payload: any) => {
-            // Utilisez POST ou PUT selon la configuration de votre route Laravel
-            const response = await axiosInstance.post('settings', payload); 
-            return response.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['settings'] });
+        queryKey: ['faqs'],
+        queryFn: async (): Promise<Faq[]> => {
+            const response = await axiosInstance.get('faqs');
+    
+            return response.data?.data || response.data || []; 
         }
     });
 }

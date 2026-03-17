@@ -1,40 +1,23 @@
 import axiosInstance from "@/config/axios-config";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
+import { useFaqs } from "@/hooks/api/use-site";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
     Platform,
+    RefreshControl,
     ScrollView,
     Text,
     TextInput,
     TouchableOpacity,
-    View,
+    View
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-// Données statiques pour la FAQ
-const FAQS = [
-    {
-        id: 1,
-        question: "Comment ajouter un nouveau bâtiment ?",
-        answer: "Allez dans l'onglet 'Exploitation', appuyez sur le bouton '+' en haut à droite, puis sélectionnez 'Nouveau Bâtiment'. Remplissez les informations de capacité et validez."
-    },
-    {
-        id: 2,
-        question: "L'application fonctionne-t-elle sans connexion internet ?",
-        answer: "Oui ! Modern Farmers est conçue pour fonctionner hors-ligne. Vos saisies (pesées, mortalité, etc.) sont sauvegardées localement et se synchroniseront automatiquement dès que vous retrouverez une connexion."
-    },
-    {
-        id: 3,
-        question: "Comment corriger une erreur de saisie sur une pesée ?",
-        answer: "Rendez-vous dans les détails de la bande concernée, ouvrez l'onglet 'Historique', sélectionnez la pesée erronée et appuyez sur l'icône de modification."
-    }
-];
 
 const FAQItem = ({ item, isExpanded, onPress, isDark }: any) => (
     <View className={`mb-3 overflow-hidden rounded-2xl ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
@@ -68,12 +51,17 @@ const SupportScreen = () => {
     const isDark = currentTheme === 'dark';
     const insets = useSafeAreaInsets();
 
-    const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+    // 1. Extract 'refetch' from the hook
+    const { data: faqs = [], isLoading: isLoadingFaqs, refetch } = useFaqs();
 
+    const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [message, setMessage] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // 2. Add state for the RefreshControl
+    const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
         if (user) {
@@ -86,6 +74,13 @@ const SupportScreen = () => {
         setExpandedFaq(expandedFaq === id ? null : id);
     };
 
+    // 3. Create the refresh handler
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await refetch(); // Force React Query to fetch fresh data
+        setRefreshing(false);
+    }, [refetch]);
+
     const handleSubmit = async () => {
         if (!name.trim() || !email.trim() || !message.trim()) {
             Alert.alert("Erreur", "Veuillez remplir tous les champs du formulaire.");
@@ -95,14 +90,13 @@ const SupportScreen = () => {
         setIsSubmitting(true);
 
         try {
-            // Appel API via votre instance Axios configurée
             await axiosInstance.post('contact', {
                 name: name.trim(),
                 email: email.trim(),
                 message: message.trim()
             });
 
-            setMessage(""); // Réinitialise uniquement le message après un succès
+            setMessage(""); 
             Alert.alert(
                 "Message envoyé", 
                 "Notre équipe de support a bien reçu votre demande. Nous vous répondrons dans les plus brefs délais.",
@@ -121,7 +115,6 @@ const SupportScreen = () => {
 
     return (
         <View className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`} style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-            {/* Header (en dehors du KeyboardAvoidingView pour rester fixe en haut) */}
             <View className={`px-6 py-4 flex-row items-center justify-between bg-transparent z-10`}>
                 <TouchableOpacity 
                     onPress={() => router.back()} 
@@ -138,28 +131,45 @@ const SupportScreen = () => {
             <KeyboardAvoidingView 
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 className="flex-1"
-                keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0} // Ajustement pour remonter suffisamment le contenu
+                keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
             >
                 <ScrollView 
                     className="flex-1 px-4" 
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ paddingBottom: insets.bottom + 60 }} // Espace supplémentaire en bas
+                    contentContainerStyle={{ paddingBottom: insets.bottom + 60 }} 
                     keyboardShouldPersistTaps="handled"
+                    // 4. Attach the RefreshControl here
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            colors={['#16a34a']} // Android color
+                            tintColor={isDark ? '#FFF' : '#16a34a'} // iOS color
+                        />
+                    }
                 >
-                    {/* Section FAQ */}
                     <View className="mt-4 mb-8">
                         <Text className={`text-sm font-bold mb-4 ml-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                             QUESTIONS FRÉQUENTES
                         </Text>
-                        {FAQS.map((faq) => (
-                            <FAQItem 
-                                key={faq.id}
-                                item={faq}
-                                isExpanded={expandedFaq === faq.id}
-                                onPress={() => toggleFaq(faq.id)}
-                                isDark={isDark}
-                            />
-                        ))}
+
+                        {isLoadingFaqs && !refreshing ? ( // Don't show main loader if just pull-refreshing
+                            <ActivityIndicator size="large" color="#16a34a" className="my-6" />
+                        ) : faqs.length > 0 ? (
+                            faqs.map((faq) => (
+                                <FAQItem 
+                                    key={faq.id}
+                                    item={faq}
+                                    isExpanded={expandedFaq === faq.id}
+                                    onPress={() => toggleFaq(faq.id)}
+                                    isDark={isDark}
+                                />
+                            ))
+                        ) : (
+                            <Text className={`text-center py-4 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                                Aucune question fréquente pour le moment.
+                            </Text>
+                        )}
                     </View>
 
                     {/* Section Formulaire de contact */}
