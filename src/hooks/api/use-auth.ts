@@ -9,7 +9,7 @@ export function useLogin() {
 
     return useMutation({
         mutationFn: async (credentials: Record<'email' | 'password', string>) => {
-            const response = await axiosInstance.post('login', credentials);
+            const response = await axiosInstance.post('sign-in', credentials);
             return response.data;
         },
         onSuccess: async (data) => {

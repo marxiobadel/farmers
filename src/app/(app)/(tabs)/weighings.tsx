@@ -1,9 +1,8 @@
 // src/app/(app)/weighings/index.tsx
 import { PRIMARY_COLOR } from "@/constants/utils";
 import { useTheme } from "@/context/theme-context";
-import { useSites } from "@/hooks/api/use-site";
-import { useDeleteWeighing, useWeighings } from "@/hooks/api/use-weighings";
-import { Batch, Building, Site } from "@/types";
+import { useDeleteWeighing, useSites, useWeighings } from "@/hooks/api/use-site";
+import { Batch, Building, Site, WeighingSession } from "@/types";
 import { Feather } from '@expo/vector-icons';
 import { router } from "expo-router";
 import { MotiView } from "moti";
@@ -25,7 +24,7 @@ export default function WeighingsListScreen() {
     const [selectedBuildingId, setSelectedBuildingId] = useState<number | string | null>(null);
     const [selectedBatchId, setSelectedBatchId] = useState<number | string | null>(null);
 
-    // Extraction sécurisée
+    // Extraction sécurisée des fermes
     const safeSites = useMemo(() => {
         if (!sitesData) return [];
         if ((sitesData as any).pages && Array.isArray((sitesData as any).pages)) {
@@ -42,11 +41,14 @@ export default function WeighingsListScreen() {
         return [];
     }, [sitesData]);
 
+    // Déduction des sélections en cascade
     const selectedSite = safeSites.find((s: Site) => s.id === selectedSiteId);
     const availableBuildings = Array.isArray(selectedSite?.buildings) ? selectedSite.buildings : [];
     
     const selectedBuilding = availableBuildings.find((b: Building) => b.id === selectedBuildingId);
     const availableBatches = Array.isArray(selectedBuilding?.batches) ? selectedBuilding.batches : [];
+    
+    const selectedBatch = availableBatches.find((b: Batch) => b.id === selectedBatchId);
 
     // Fonctions de sélection (avec cascade)
     const handleSelectSite = (id: string | number) => {
@@ -125,8 +127,8 @@ export default function WeighingsListScreen() {
     };
 
     // --- COMPOSANT : ITEM DE LISTE ---
-    const renderWeighingItem = ({ item }: { item: any }) => (
-        <View className={`p-5 mb-4 rounded-3xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
+    const renderWeighingItem = ({ item }: { item: WeighingSession }) => (
+        <View className={`p-4 mb-4 rounded-3xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
             <View className="flex-row justify-between items-center mb-4">
                 <View className="flex-row items-center">
                     <View className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 items-center justify-center mr-3">
@@ -134,7 +136,7 @@ export default function WeighingsListScreen() {
                     </View>
                     <View>
                         <Text className={`font-bold text-lg ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                            Lot #{item.batch_id || '-'}
+                            Lot #{item.batch.id || '-'}
                         </Text>
                         <Text className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                             {item.date ? new Date(item.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Date inconnue'}
@@ -155,20 +157,20 @@ export default function WeighingsListScreen() {
                 <View className="w-[48%]">
                     <Text className={`text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Moyenne</Text>
                     <Text className={`text-base font-bold mt-1 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                        {item.average_weight ? `${item.average_weight} g` : '-'}
+                        {item.average_weight ? `${Number(item.average_weight).toFixed(2)} g` : '-'}
                     </Text>
                 </View>
                 <View className="w-[48%]">
                     <Text className={`text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Échantillon</Text>
                     <Text className={`text-base font-bold mt-1 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                        {item.sample_count || item.weights_count || '-'} sujets
+                        {item.sample_size || '-'} sujets
                     </Text>
                 </View>
                 <View className={`w-full h-[1px] ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`} />
                 <View className="w-[48%]">
                     <Text className={`text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Uniformité</Text>
                     <Text className={`text-base font-bold mt-1 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                        {item.uniformity ? `${item.uniformity}%` : '-'}
+                        {item.uniformity_score ? `${item.uniformity_score}%` : '-'}
                     </Text>
                 </View>
                 <View className="w-[48%]">
@@ -184,7 +186,7 @@ export default function WeighingsListScreen() {
     return (
         <SafeAreaView className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`} edges={['top']}>
             {/* HEADER PROFESSIONNEL */}
-            <View className={`px-6 pt-4 pb-2 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+            <View className={`px-4 pt-4 pb-2 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
                 <View className="flex-row items-center justify-between mb-2">
                     <View>
                         <Text className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
@@ -382,7 +384,7 @@ export default function WeighingsListScreen() {
                                 </MotiView>
                             )}
                             
-                            {/* Bouton Voir les résultats (Optionnel, utile pour fermer rapidement en bas) */}
+                            {/* Bouton Voir les résultats */}
                             {(selectedSiteId || selectedBuildingId || selectedBatchId) && (
                                 <TouchableOpacity 
                                     onPress={() => setIsFilterModalVisible(false)}
@@ -398,7 +400,6 @@ export default function WeighingsListScreen() {
                     </View>
                 </View>
             </Modal>
-
         </SafeAreaView>
     );
 }
