@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Modern Farmers",
+    "name": "MF (employees)",
     "slug": "modernfarmer",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "modernfarmer",
+    "scheme": "mfarmers",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -50,6 +50,7 @@
       "eas": {
         "projectId": "38789bae-40fd-4113-a5a0-5731c74d3365"
       }
-    }
+    },
+    "owner": "marxiobadel"
   }
 }
