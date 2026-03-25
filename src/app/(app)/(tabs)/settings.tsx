@@ -116,13 +116,6 @@ const SettingsScreen = () => {
                     <Text className={`text-sm mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                         {user?.email || 'Aucune adresse email'}
                     </Text>
-                    {user?.site && (
-                        <View className={`mt-3 px-3 py-1 rounded-full ${isDark ? 'bg-green-900/40' : 'bg-green-100'}`}>
-                            <Text className={`text-xs font-semibold ${isDark ? 'text-green-400' : 'text-green-700'}`}>
-                                {user.site.name}
-                            </Text>
-                        </View>
-                    )}
                 </View>
 
                 {/* Section Général */}
@@ -158,23 +151,6 @@ const SettingsScreen = () => {
                     icon="bell" 
                     label="Notifications" 
                     onPress={() => Alert.alert('Information', 'La gestion des notifications sera bientôt disponible.')} 
-                    isDark={isDark} 
-                />
-
-                {/* Section Plus */}
-                <Text className={`text-sm font-bold mt-5 mb-3 ml-2 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                    PLUS
-                </Text>
-                <SettingsItem 
-                    icon="help-circle" 
-                    label="Support & FAQ" 
-                    onPress={() => router.push('/support')} 
-                    isDark={isDark} 
-                />
-                <SettingsItem 
-                    icon="info" 
-                    label="À propos de l'application" 
-                    onPress={() => router.push('/about')} 
                     isDark={isDark} 
                 />
 

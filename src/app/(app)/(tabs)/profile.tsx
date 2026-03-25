@@ -1,4 +1,3 @@
-import { APP_VERSION } from "@/config/env";
 import { useSession } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { Feather } from "@expo/vector-icons";
@@ -118,7 +117,7 @@ const ProfileScreen = () => {
                     {user?.roles && user.roles.length > 0 && (
                         <View className="mt-3 bg-green-100 dark:bg-green-900/40 px-4 py-1.5 rounded-full">
                             <Text className="text-green-800 dark:text-green-400 font-semibold text-sm capitalize">
-                                {user.roles[0]}
+                                {user.roles[0] === 'farmer' ? 'fermier' : user.roles[0]}
                             </Text>
                         </View>
                     )}
@@ -142,27 +141,6 @@ const ProfileScreen = () => {
                         subtitle="Mot de passe et authentification" 
                         isDark={isDark}
                         onPress={() => router.push('/security')} 
-                    />
-                </View>
-
-                {/* App Settings & Help Menu */}
-                <View className="mb-6">
-                    <Text className={`text-xs font-bold mb-3 uppercase tracking-widest ${isDark ? 'text-gray-500' : 'text-gray-400'} ml-2`}>
-                        Préférences & Support
-                    </Text>
-                    <MenuItem 
-                        icon="help-circle" 
-                        title="Centre d'aide" 
-                        subtitle="FAQ et contacter le support" 
-                        isDark={isDark}
-                        onPress={() => router.push('/support')} 
-                    />
-                    <MenuItem 
-                        icon="info" 
-                        title="À propos" 
-                        subtitle={`Version ${APP_VERSION}`} 
-                        isDark={isDark}
-                        onPress={() => router.push('/about')} 
                     />
                 </View>
 

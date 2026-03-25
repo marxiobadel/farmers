@@ -39,6 +39,13 @@ export default function TabsLayout() {
                     <MaterialIcons name="home" size={size} color={color} />
                 ),
             }} />
+            <Tabs.Screen name="weighings" options={{ 
+                title: 'Pesées', 
+                tabBarIcon: ({color, size}) => (
+                    <MaterialIcons name="list" size={size} color={color} />
+                ),
+                headerShown: false,
+            }} />
             <Tabs.Screen name="profile" options={{ 
                 title: 'Profil', 
                 tabBarIcon: ({color, size}) => (
