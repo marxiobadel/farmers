@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "MF (employees)",
-    "slug": "modernfarmer",
+    "name": "MF-pesée",
+    "slug": "mf-pesee",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mfarmers",
+    "scheme": "mf-pesee",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.marxiobadel.modernfarmers"
+      "package": "com.marxiobadel.mf_pesee"
     },
     "web": {
       "output": "static",
@@ -39,7 +39,8 @@
       ],
       "expo-secure-store",
       "@react-native-community/datetimepicker",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -48,7 +49,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "38789bae-40fd-4113-a5a0-5731c74d3365"
+        "projectId": "05ab3d0a-be3b-4ab4-ad1c-4a4774421fd2"
       }
     },
     "owner": "marxiobadel"

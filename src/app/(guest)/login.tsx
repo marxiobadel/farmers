@@ -124,13 +124,6 @@ export default function Login() {
                         />
                     </View>
 
-                    {/* Forgot Password */}
-                    <View className="flex-row justify-end mb-8 mt-1">
-                        <Link href="/forgot-password" className="text-sm font-semibold text-emerald-600 dark:text-emerald-500">
-                            Mot de passe oublié ?
-                        </Link>
-                    </View>
-
                     {/* Submit Button */}
                     <Button
                         title="Se connecter"
