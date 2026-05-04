@@ -1,7 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Route } from "expo-router";
 import { Alert } from "react-native";
 
-export const PRIMARY_COLOR = "#075a21"; 
+export const PRIMARY_COLOR = "#075a21";
+const TEMP_DATA_KEY = '@agri_calc_temp_data';
+const EXPIRATION_TIME_MS = 24 * 60 * 60 * 1000; // 24 heures en millisecondes
 
 export const FARMING_TYPES = [
     { value: 'layer', label: 'Poules Pondeuses' },
@@ -79,17 +82,17 @@ export const formatName = (name: string): string => {
 
 export const calculateCurrentAge = (startDateString: string, initialAge: number) => {
     if (!startDateString) return initialAge || 0;
-    
+
     const start = new Date(startDateString);
     const now = new Date();
-    
+
     // On remet les heures à zéro pour comparer des jours entiers
     start.setHours(0, 0, 0, 0);
     now.setHours(0, 0, 0, 0);
-    
+
     const diffInMs = now.getTime() - start.getTime();
     const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-    
+
     // Si la date d'arrivée est dans le futur, on ne rajoute pas de jours négatifs
     return (initialAge || 0) + Math.max(0, diffInDays);
 };
@@ -104,10 +107,10 @@ export const formatDateForDisplay = (dateString: string) => {
 
 export const formatDate = (dateString?: string | null): string => {
     if (!dateString) return 'N/A';
-    
+
     try {
         const date = new Date(dateString);
-        
+
         // Vérifie si la date est valide
         if (isNaN(date.getTime())) return dateString;
 
@@ -119,4 +122,41 @@ export const formatDate = (dateString?: string | null): string => {
     } catch (error) {
         return dateString; // Fallback sécurisé en cas d'erreur
     }
+};
+
+export const saveTempCalculation = async (data: any) => {
+    try {
+        const payload = {
+            data,
+            timestamp: Date.now(),
+        };
+        await AsyncStorage.setItem(TEMP_DATA_KEY, JSON.stringify(payload));
+    } catch (error) {
+        console.error('Erreur lors de la sauvegarde temporaire', error);
+    }
+};
+
+export const getTempCalculation = async () => {
+    try {
+        const jsonValue = await AsyncStorage.getItem(TEMP_DATA_KEY);
+        if (jsonValue != null) {
+            const payload = JSON.parse(jsonValue);
+            const now = Date.now();
+            // Vérifier si le temps a expiré
+            if (now - payload.timestamp < EXPIRATION_TIME_MS) {
+                return payload.data;
+            } else {
+                // Nettoyer si expiré
+                await AsyncStorage.removeItem(TEMP_DATA_KEY);
+                return null;
+            }
+        }
+    } catch (error) {
+        console.error('Erreur lors de la récupération des données', error);
+    }
+    return null;
+};
+
+export const clearTempCalculation = async () => {
+    await AsyncStorage.removeItem(TEMP_DATA_KEY);
 };

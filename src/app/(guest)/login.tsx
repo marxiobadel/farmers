@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import axios from "axios";
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, ToastAndroid, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, ToastAndroid, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
@@ -71,7 +71,20 @@ export default function Login() {
     const isDark = currentTheme === 'dark';
 
     return (
-        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+        <SafeAreaView edges={["top", "bottom"]} className={`flex-1 relative ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+            
+            {/* Bouton d'accès au simulateur (Coin supérieur droit) */}
+            <View className="absolute top-4 right-6 z-10 mt-2">
+                <Link href="/calculator" asChild>
+                    <TouchableOpacity className="flex-row items-center bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2 rounded-full border border-emerald-200 dark:border-emerald-800 shadow-sm">
+                        <Feather name="pie-chart" size={16} color="#059669" />
+                        <Text className="ml-2 text-emerald-700 dark:text-emerald-500 font-bold text-sm">
+                            Simulateur
+                        </Text>
+                    </TouchableOpacity>
+                </Link>
+            </View>
+
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 style={{ flex: 1 }}
