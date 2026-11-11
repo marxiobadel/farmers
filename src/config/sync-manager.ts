@@ -11,53 +11,59 @@ export interface QueuedRequest {
     data?: any;
 }
 
-// 1. Ajouter une requête à la file d'attente
+let isSyncing = false; // Verrou d'exécution en mémoire
+
 export const addToSyncQueue = async (request: Omit<QueuedRequest, 'id'>) => {
     try {
         const existingQueueStr = await AsyncStorage.getItem(QUEUE_KEY);
         const queue: QueuedRequest[] = existingQueueStr ? JSON.parse(existingQueueStr) : [];
         
-        queue.push({ ...request, id: Date.now().toString() });
+        // Assure que l'URL ne commence pas par un slash pour respecter la baseURL Axios
+        const normalizedUrl = request.url.startsWith('/') ? request.url.slice(1) : request.url;
         
+        queue.push({ ...request, url: normalizedUrl, id: `${Date.now()}_${Math.random().toString(36).substring(2, 9)}` });
         await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
     } catch (error) {
-        console.error("Erreur lors de la sauvegarde hors ligne :", error);
+        console.error("Erreur lors de l'enregistrement dans la file hors-ligne :", error);
     }
 };
 
-// 2. Traiter la file d'attente (Synchroniser avec le serveur)
 export const processSyncQueue = async () => {
+    if (isSyncing) return; // Empêche deux exécutions concurrentes
+
     const state = await NetInfo.fetch();
-    if (!state.isConnected) return; // Toujours hors ligne
+    if (!state.isConnected || !state.isInternetReachable) return;
 
-    const existingQueueStr = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!existingQueueStr) return; // Rien à synchroniser
+    isSyncing = true;
+    try {
+        const existingQueueStr = await AsyncStorage.getItem(QUEUE_KEY);
+        if (!existingQueueStr) return;
 
-    const queue: QueuedRequest[] = JSON.parse(existingQueueStr);
-    if (queue.length === 0) return;
+        const queue: QueuedRequest[] = JSON.parse(existingQueueStr);
+        if (queue.length === 0) return;
 
-    let remainingQueue: QueuedRequest[] = [];
+        const remainingQueue: QueuedRequest[] = [];
 
-    // On tente d'envoyer chaque requête stockée
-    for (const item of queue) {
-        try {
-            await axiosInstance({
-                method: item.method,
-                url: item.url,
-                data: item.data,
-            });
-            console.log(`[SYNC SUCCESS] Requête ${item.url} synchronisée !`);
-        } catch (error: any) {
-            console.error(`[SYNC ERROR] Échec pour ${item.url}`, error);
-            
-            // Si c'est une erreur de validation (4xx), on l'abandonne pour ne pas bloquer la file
-            // Si c'est une erreur serveur (5xx) ou réseau, on la garde pour réessayer plus tard
-            if (!error.response || error.response.status >= 500) {
-                remainingQueue.push(item);
+        for (const item of queue) {
+            try {
+                await axiosInstance({
+                    method: item.method,
+                    url: item.url,
+                    data: item.data,
+                });
+            } catch (error: any) {
+                // Si erreur 4xx (hors 408/429), abandonner car la requête est invalide
+                // Si erreur serveur 5xx ou problème réseau, conserver dans la file
+                if (!error.response || error.response.status >= 500 || error.response.status === 429) {
+                    remainingQueue.push(item);
+                }
             }
         }
-    }
 
-    // Mettre à jour la file d'attente avec ce qui n'a pas pu être envoyé
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remainingQueue));
+        await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remainingQueue));
+    } catch (err) {
+        console.error("Erreur globale lors du traitement de la file :", err);
+    } finally {
+        isSyncing = false;
+    }
 };

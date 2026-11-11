@@ -5,35 +5,54 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// 1. Typage strict pour garantir l'intégrité des données
 type FeatherIconName = keyof typeof Feather.glyphMap;
 
 interface AnimalOption {
     id: 'poulet_chair' | 'poule_pondeuse' | 'porc';
     title: string;
+    subtitle: string;
+    cycleInfo: string;
     desc: string;
     icon: FeatherIconName;
+    metrics: string[];
+    accentColor: string;
+    accentBg: string;
 }
 
 const animalOptions: AnimalOption[] = [
-    { 
-        id: 'poulet_chair', 
-        title: 'Poulets de chair', 
-        desc: 'Estimation des besoins et calcul de l\'IC', 
-        icon: 'twitter' 
+    {
+        id: 'poulet_chair',
+        title: 'Poulets de Chair',
+        subtitle: 'Production de viande / Finition',
+        cycleInfo: 'Cycle de 35 à 45 jours',
+        desc: 'Mesurez l\'Indice de Consommation (IC), l\'uniformité des carcasses et les rations journalières.',
+        icon: 'trending-up',
+        metrics: ['Uniformité ±10%', 'IC cible 1.5 - 1.7', 'Eau & Aliment'],
+        accentColor: '#059669',
+        accentBg: 'bg-emerald-500/10'
     },
-    { 
-        id: 'poule_pondeuse', 
-        title: 'Poules pondeuses', 
-        desc: 'Prévision de production et taux de ponte', 
-        icon: 'sun' 
+    {
+        id: 'poule_pondeuse',
+        title: 'Poules Pondeuses',
+        subtitle: 'Production d\'œufs de table',
+        cycleInfo: 'Phase de ponte (18 à 75+ sem.)',
+        desc: 'Évaluez le pic de ponte, l\'homogénéité des poulettes et le calibrage de l\'apport en calcium.',
+        icon: 'sun',
+        metrics: ['Taux de ponte %', 'Homogénéité lot', 'Prévision ponte/j'],
+        accentColor: '#D97706',
+        accentBg: 'bg-amber-500/10'
     },
-    { 
-        id: 'porc', 
-        title: 'Porcs (Engraissement)', 
-        desc: 'Analyse du GMQ et rentabilité globale', 
-        icon: 'database' 
-    },
+    {
+        id: 'porc',
+        title: 'Porcs à l\'Engraissement',
+        subtitle: 'Élevage porcin / Charcutiers',
+        cycleInfo: 'Engraissement (30 à 110 kg)',
+        desc: 'Analysez le Gain Moyen Quotidien (GMQ), l\'efficacité alimentaire et le plan d\'abreuvement.',
+        icon: 'layers',
+        metrics: ['GMQ (g/jour)', 'IC cible 2.6 - 2.8', 'Besoins en eau'],
+        accentColor: '#2563EB',
+        accentBg: 'bg-blue-500/10'
+    }
 ];
 
 export default function CalculatorSelection() {
@@ -43,82 +62,97 @@ export default function CalculatorSelection() {
 
     return (
         <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-            <ScrollView 
+            <ScrollView
                 contentContainerStyle={{ flexGrow: 1, padding: 24 }}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Bouton de retour avec zone de clic élargie (hitSlop) */}
-                <TouchableOpacity 
-                    onPress={() => router.back()} 
-                    className="flex-row items-center mb-8 self-start"
-                    hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+                {/* Bouton retour */}
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    className="flex-row items-center mb-6 self-start px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-800"
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     accessibilityRole="button"
-                    accessibilityLabel="Retour"
-                    accessibilityHint="Retourne à l'écran de connexion"
                 >
-                    <Feather name="arrow-left" size={20} color={isDark ? '#34d399' : '#059669'} />
-                    <Text className="text-emerald-600 dark:text-emerald-400 font-semibold ml-2 text-base">
-                        Retour
+                    <Feather name="arrow-left" size={18} color={isDark ? '#34d399' : '#059669'} />
+                    <Text className="text-emerald-700 dark:text-emerald-400 font-semibold ml-2 text-sm">
+                        Retour à la connexion
                     </Text>
                 </TouchableOpacity>
 
-                {/* En-tête de la page */}
-                <View className="mb-10">
-                    <Text className={`text-3xl font-bold mb-3 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                        Que souhaitez-vous simuler ?
+                {/* En-tête de section */}
+                <View className="mb-6">
+                    <View className="flex-row items-center gap-2 mb-2">
+                        <View className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <Text className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                            Simulateur Technico-Économique
+                        </Text>
+                    </View>
+                    <Text className={`text-2xl sm:text-3xl font-extrabold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                        Quelle filière souhaitez-vous piloter ?
                     </Text>
-                    <Text className={`text-base leading-6 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                        Sélectionnez votre domaine d'élevage pour accéder à un module d'analyse sur mesure.
+                    <Text className={`text-sm leading-5 mt-2 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                        Sélectionnez votre atelier pour initialiser des calculs adaptés aux normes zootechniques de votre élevage.
                     </Text>
                 </View>
 
-                {/* Liste des options */}
-                <View>
-                    {animalOptions.map((option, index) => {
-                        const isLastItem = index === animalOptions.length - 1;
-                        
-                        return (
-                            <TouchableOpacity
-                                key={option.id}
-                                activeOpacity={0.7}
-                                onPress={() => router.push({ 
-                                    pathname: '/calculator/form', 
-                                    params: { type: option.id } 
-                                })}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Sélectionner ${option.title}`}
-                                accessibilityHint={option.desc}
-                                className={`flex-row items-center p-5 rounded-2xl border ${
-                                    isLastItem ? '' : 'mb-4'
-                                } ${
-                                    isDark 
-                                        ? 'bg-gray-800 border-gray-700 shadow-none' 
-                                        : 'bg-white border-gray-100 shadow-sm'
-                                }`}
-                            >
-                                {/* Icône */}
-                                <View className="w-14 h-14 bg-emerald-100 dark:bg-emerald-900/30 rounded-full items-center justify-center mr-4">
-                                    <Feather name={option.icon} size={24} color={isDark ? '#34d399' : '#059669'} />
-                                </View>
-                                
-                                {/* Textes */}
-                                <View className="flex-1 justify-center pr-2">
-                                    <Text className={`text-lg font-bold mb-1 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                                        {option.title}
-                                    </Text>
-                                    <Text 
-                                        className={`text-sm leading-5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}
-                                        numberOfLines={2}
+                {/* Liste des filières */}
+                <View className="gap-y-4">
+                    {animalOptions.map((option) => (
+                        <TouchableOpacity
+                            key={option.id}
+                            activeOpacity={0.8}
+                            onPress={() => router.push({
+                                pathname: '/calculator/form',
+                                params: { type: option.id }
+                            })}
+                            className={`p-5 rounded-3xl border ${
+                                isDark
+                                    ? 'bg-gray-800 border-gray-700'
+                                    : 'bg-white border-gray-200/70 shadow-sm'
+                            }`}
+                        >
+                            {/* Titre et icône */}
+                            <View className="flex-row items-center justify-between mb-3">
+                                <View className="flex-row items-center flex-1 pr-3">
+                                    <View
+                                        className="w-12 h-12 rounded-2xl items-center justify-center mr-3"
+                                        style={{ backgroundColor: `${option.accentColor}1A` }}
                                     >
-                                        {option.desc}
+                                        <Feather name={option.icon} size={22} color={option.accentColor} />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                                            {option.title}
+                                        </Text>
+                                        <Text className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                            {option.subtitle}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Feather name="chevron-right" size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
+                            </View>
+
+                            <Text className={`text-xs leading-5 mb-3 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {option.desc}
+                            </Text>
+
+                            {/* Tags et badges */}
+                            <View className="flex-row flex-wrap gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-700/60">
+                                <View className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700">
+                                    <Text className={`text-[11px] font-semibold ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                        ⏱ {option.cycleInfo}
                                     </Text>
                                 </View>
-
-                                {/* Chevron d'indication d'action */}
-                                <Feather name="chevron-right" size={20} color={isDark ? '#4b5563' : '#9ca3af'} />
-                            </TouchableOpacity>
-                        );
-                    })}
+                                {option.metrics.map((metric, idx) => (
+                                    <View key={idx} className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40">
+                                        <Text className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                            ✓ {metric}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                        </TouchableOpacity>
+                    ))}
                 </View>
             </ScrollView>
         </SafeAreaView>

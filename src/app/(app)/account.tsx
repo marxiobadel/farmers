@@ -30,7 +30,7 @@ export default function AccountScreen() {
     const [firstname, setFirstname] = useState("");
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
-    
+
     // États pour l'image
     const [imageUri, setImageUri] = useState<string | null>(null);
     const [imageChanged, setImageChanged] = useState(false);
@@ -74,66 +74,49 @@ export default function AccountScreen() {
     const handleUpdateAccount = async () => {
         setErrors({});
         setIsSubmitting(true);
-
         try {
-            // Utilisation de FormData car nous envoyons potentiellement un fichier (image)
             const formData = new FormData();
-            formData.append('lastname', lastname);
-            formData.append('firstname', firstname);
-            formData.append('email', email);
-            if (phone) formData.append('phone', phone);
+            formData.append('lastname', lastname.trim());
+            formData.append('firstname', firstname.trim());
+            formData.append('email', email.trim().toLowerCase());
+            if (phone) formData.append('phone', phone.trim());
 
-            // Ajout de l'image si elle a été modifiée
             if (imageChanged) {
                 if (imageUri) {
                     const filename = imageUri.split('/').pop() || 'profile.jpg';
                     const match = /\.(\w+)$/.exec(filename);
-                    const type = match ? `image/${match[1]}` : `image/jpeg`;
+                    const type = match ? `image/${match[1].toLowerCase()}` : `image/jpeg`;
 
-                    // @ts-ignore : React Native gère cet objet pour les uploads de fichiers
-                    formData.append('image', { uri: imageUri, name: filename, type });
+                    // Objet standardisé pour React Native
+                    formData.append('image', {
+                        uri: Platform.OS === 'ios' ? imageUri.replace('file://', '') : imageUri,
+                        name: filename,
+                        type,
+                    } as any);
                 } else {
-                    // Si l'image a été supprimée, on indique au backend de la retirer (dépend de votre API)
                     formData.append('remove_image', 'true');
                 }
             }
 
-            // Important: On utilise POST même pour une update quand on envoie du FormData (Laravel requiert souvent un _method: 'PUT' dans le form data)
             formData.append('_method', 'PUT');
 
-            // Remplacez 'user/profile' par la route exacte de votre API Laravel
-            const response = await axiosInstance.post('user/profile', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
-            });
+            // Ne pas définir manuellement 'Content-Type' !
+            const response = await axiosInstance.post('user/profile', formData);
 
-            if (response.data && response.data.user) {
+            if (response.data?.user) {
                 await updateUser(response.data.user);
             }
 
             Alert.alert(
-                "Succès !", 
-                "Votre compte a été correctement mis à jour.",
+                "Succès",
+                "Votre compte a été mis à jour avec succès.",
                 [{ text: "OK", onPress: () => router.back() }]
             );
-            
-            // Optionnel : Appeler une fonction comme refreshUser() depuis le useSession() pour mettre à jour l'UI globale
-            
         } catch (error: any) {
-            console.error('Erreur lors de la mise à jour du profil:', error);
-            
             if (error.response?.status === 422 && error.response.data?.errors) {
-                const apiErrors = error.response.data.errors;
-                setErrors({
-                    lastname: apiErrors.lastname?.[0],
-                    firstname: apiErrors.firstname?.[0],
-                    email: apiErrors.email?.[0],
-                    phone: apiErrors.phone?.[0],
-                    image: apiErrors.image?.[0],
-                });
+                setErrors(error.response.data.errors);
             } else {
-                Alert.alert("Erreur", "Une erreur est survenue lors de la mise à jour du profil.");
+                Alert.alert("Erreur", error?.response?.data?.message || "Impossible de mettre à jour le profil.");
             }
         } finally {
             setIsSubmitting(false);
@@ -144,8 +127,8 @@ export default function AccountScreen() {
         <View className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`} style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
             {/* Header */}
             <View className={`px-6 py-4 flex-row items-center justify-between bg-transparent z-10`}>
-                <TouchableOpacity 
-                    onPress={() => router.back()} 
+                <TouchableOpacity
+                    onPress={() => router.back()}
                     className={`w-10 h-10 items-center justify-center rounded-full ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}
                 >
                     <Feather name="arrow-left" size={20} color={isDark ? '#FFF' : '#111827'} />
@@ -156,13 +139,13 @@ export default function AccountScreen() {
                 <View className="w-10" />
             </View>
 
-            <KeyboardAvoidingView 
+            <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 className="flex-1"
                 keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
             >
-                <ScrollView 
-                    className="flex-1 px-4" 
+                <ScrollView
+                    className="flex-1 px-4"
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
                     keyboardShouldPersistTaps="handled"
@@ -175,7 +158,7 @@ export default function AccountScreen() {
                         <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                             Cette image permettra de mieux vous identifier.
                         </Text>
-                        
+
                         <View className={`p-5 rounded-3xl flex-row items-center ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
                             {/* Avatar */}
                             <View className={`relative w-24 h-24 rounded-full border-2 ${isDark ? 'border-gray-700 bg-gray-900' : 'border-gray-100 bg-gray-50'} items-center justify-center mr-5`}>
@@ -184,9 +167,9 @@ export default function AccountScreen() {
                                 ) : (
                                     <Feather name="user" size={32} color={isDark ? '#4B5563' : '#9CA3AF'} />
                                 )}
-                                
+
                                 {imageUri && (
-                                    <TouchableOpacity 
+                                    <TouchableOpacity
                                         onPress={handleRemoveImage}
                                         className="absolute -top-1 -right-1 bg-red-500 w-8 h-8 rounded-full items-center justify-center border-2 border-white dark:border-gray-800 shadow-sm"
                                     >
@@ -197,7 +180,7 @@ export default function AccountScreen() {
 
                             {/* Actions Avatar */}
                             <View className="flex-1">
-                                <TouchableOpacity 
+                                <TouchableOpacity
                                     onPress={pickImage}
                                     className={`flex-row items-center justify-center py-2.5 px-4 rounded-xl border ${isDark ? 'border-gray-600 bg-gray-700/50' : 'border-gray-200 bg-gray-50'} mb-2`}
                                 >
@@ -228,7 +211,7 @@ export default function AccountScreen() {
 
                     {/* Formulaire Textuel */}
                     <View className={`p-5 rounded-3xl ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
-                        
+
                         <Input
                             label="Nom de famille"
                             value={lastname}
@@ -286,9 +269,8 @@ export default function AccountScreen() {
                         <TouchableOpacity
                             onPress={handleUpdateAccount}
                             disabled={isSubmitting}
-                            className={`h-14 mt-2 rounded-xl items-center justify-center flex-row ${
-                                isSubmitting ? 'bg-green-800/50' : (isDark ? 'bg-green-600' : 'bg-green-700')
-                            }`}
+                            className={`h-14 mt-2 rounded-xl items-center justify-center flex-row ${isSubmitting ? 'bg-green-800/50' : (isDark ? 'bg-green-600' : 'bg-green-700')
+                                }`}
                         >
                             {isSubmitting ? (
                                 <ActivityIndicator color="#FFFFFF" />

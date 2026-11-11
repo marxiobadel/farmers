@@ -1,7 +1,7 @@
 import { useTheme } from "@/context/theme-context";
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -23,8 +23,6 @@ export default function CalculatorForm() {
 
     // Données globales
     const [flockSize, setFlockSize] = useState('');
-
-    // Gestion dynamique des pesées
     const [weightsList, setWeightsList] = useState<number[]>([]);
     const [currentWeight, setCurrentWeight] = useState('');
 
@@ -34,35 +32,68 @@ export default function CalculatorForm() {
     const [eggsProduced, setEggsProduced] = useState('');
     const [days, setDays] = useState('');
 
-    // --- Attribution des données par défaut ---
+    // Configuration et pré-remplissage conforme aux normes d'élevage
     useEffect(() => {
         if (type === 'poulet_chair') {
             setFlockSize('500');
-            setWeightsList([1.8, 1.85, 1.75, 1.9, 1.82, 1.78, 1.88, 1.81, 1.79, 1.83]); // Poids cible abattage standard
-            setFeedConsumed('3'); // 3 kg par sujet
-            setWeightGain('1.8'); // 1.8 kg moyen
+            // Échantillon standard d'un lot de 38-42 jours (poids cible ~1.85 kg)
+            setWeightsList([1.82, 1.88, 1.76, 1.91, 1.84, 1.80, 1.87, 1.81, 1.79, 1.85]);
+            setFeedConsumed('1550'); // ~3.1 kg d'aliment total par poulet pour le cycle
+            setWeightGain('910');   // Prise de poids totale du lot (~1.82 kg moyen)
         } else if (type === 'poule_pondeuse') {
             setFlockSize('1000');
-            setWeightsList([1.4, 1.45, 1.38, 1.42, 1.41, 1.39, 1.44, 1.4, 1.43, 1.46]); // Poids standard poulette avant ponte
-            setEggsProduced('880'); // Taux de ponte autour de 88%
+            // Poids standard poulette avant entrée en ponte (semaine 18, ~1.42 kg)
+            setWeightsList([1.41, 1.45, 1.39, 1.43, 1.40, 1.42, 1.44, 1.38, 1.46, 1.41]);
+            setEggsProduced('870'); // 87% de ponte journalière
         } else if (type === 'porc') {
-            setFlockSize('500');
-            setWeightsList([105, 110, 108, 112, 104, 109, 107, 111, 106, 110]); // Poids standard charcutier
-            setFeedConsumed('224'); // 250 kg par sujet sur le cycle
-            setWeightGain('80'); // 100 kg pris
-            setDays('110'); // Cycle d'engraissement classique
+            setFlockSize('100');
+            // Poids moyens en finition (proche de 105-110 kg)
+            setWeightsList([106, 112, 108, 104, 110, 107, 111, 105, 109, 108]);
+            setFeedConsumed('22500'); // 225 kg d'aliment par porc sur 90 jours
+            setWeightGain('8000');   // Gain de 80 kg par sujet (30 kg -> 110 kg)
+            setDays('95');           // ~842 g de GMQ
         }
     }, [type]);
 
-    // --- Fonction de réinitialisation totale ---
+    // Calcul de l'uniformité en temps réel pour feedback direct
+    const quickStats = useMemo(() => {
+        if (weightsList.length === 0) return null;
+        const total = weightsList.reduce((acc, curr) => acc + curr, 0);
+        const avg = total / weightsList.length;
+        const lower = avg * 0.9;
+        const upper = avg * 1.1;
+        const inRange = weightsList.filter(w => w >= lower && w <= upper).length;
+        const uniformity = Math.round((inRange / weightsList.length) * 100);
+
+        return {
+            average: avg.toFixed(2),
+            uniformity,
+            count: weightsList.length
+        };
+    }, [weightsList]);
+
+    const handleAddWeight = () => {
+        const parsed = parseFloat(currentWeight.replace(',', '.'));
+        if (!isNaN(parsed) && parsed > 0) {
+            setWeightsList(prev => [...prev, parsed]);
+            setCurrentWeight('');
+        } else {
+            Alert.alert("Format incorrect", "Veuillez entrer un nombre positif (ex: 1.85 ou 105).");
+        }
+    };
+
+    const handleRemoveWeight = (index: number) => {
+        setWeightsList(prev => prev.filter((_, i) => i !== index));
+    };
+
     const handleResetAll = () => {
         Alert.alert(
-            "Réinitialiser le formulaire",
-            "Êtes-vous sûr de vouloir effacer toutes les données saisies ?",
+            "Réinitialiser la simulation",
+            "Voulez-vous réinitialiser tous les champs et effacer les pesées ?",
             [
                 { text: "Annuler", style: "cancel" },
-                { 
-                    text: "Oui, effacer", 
+                {
+                    text: "Tout effacer",
                     style: "destructive",
                     onPress: () => {
                         setFlockSize('');
@@ -78,52 +109,46 @@ export default function CalculatorForm() {
         );
     };
 
-    // --- Fonction d'ajout ergonomique d'une pesée ---
-    const handleAddWeight = () => {
-        const parsedWeight = parseFloat(currentWeight.replace(',', '.'));
-        if (!isNaN(parsedWeight) && parsedWeight > 0) {
-            setWeightsList((prev) => [...prev, parsedWeight]);
-            setCurrentWeight('');
-        } else {
-            Alert.alert("Erreur", "Veuillez entrer un poids valide.");
-        }
-    };
-
-    const handleRemoveWeight = (indexToRemove: number) => {
-        setWeightsList((prev) => prev.filter((_, index) => index !== indexToRemove));
-    };
-
-    const handleCalculate = () => {
+    const handleCalculate = async () => {
         const totalFlock = parseInt(flockSize, 10);
         const hasFlockSize = !isNaN(totalFlock) && totalFlock > 0;
-        
-        if (!hasFlockSize && weightsList.length === 0) return;
 
-        // 1. Calcul Automatique de l'Uniformité
+        if (!hasFlockSize && weightsList.length === 0) {
+            Alert.alert("Données insuffisantes", "Veuillez renseigner au moins l'effectif ou un échantillon de pesée.");
+            return;
+        }
+
+        // 1. Uniformité et statistiques de pesée
         let uniformityResult;
-        
         if (weightsList.length > 0) {
             const totalWeighed = weightsList.length;
-            const averageWeight = weightsList.reduce((a, b) => a + b, 0) / totalWeighed;
-            const minRange = averageWeight * 0.9;
-            const maxRange = averageWeight * 1.1;
-            
-            const withinRangeCount = weightsList.filter(w => w >= minRange && w <= maxRange).length;
-            const uniformityValue = (withinRangeCount / totalWeighed) * 100;
-            
-            let label = uniformityValue >= 85 ? "Excellente" : uniformityValue >= 80 ? "Bonne" : "À améliorer";
-            let color = uniformityValue >= 85 ? "text-emerald-500" : uniformityValue >= 80 ? "text-amber-500" : "text-red-500";
+            const avgWeight = weightsList.reduce((a, b) => a + b, 0) / totalWeighed;
+            const minRange = avgWeight * 0.9;
+            const maxRange = avgWeight * 1.1;
+            const withinRange = weightsList.filter(w => w >= minRange && w <= maxRange).length;
+            const uniformityVal = Math.round((withinRange / totalWeighed) * 100);
 
-            uniformityResult = { 
-                value: Math.round(uniformityValue), 
-                label, 
-                color, 
-                averageWeight: averageWeight.toFixed(2), 
-                totalWeighed 
+            let label = "À surveiller";
+            let color = "text-red-500";
+            if (uniformityVal >= 85) {
+                label = "Excellente";
+                color = "text-emerald-500";
+            } else if (uniformityVal >= 80) {
+                label = "Bonne";
+                color = "text-amber-500";
+            }
+
+            uniformityResult = {
+                value: uniformityVal,
+                label,
+                color,
+                averageWeight: avgWeight.toFixed(2),
+                totalWeighed,
+                unit: type === 'porc' ? 'kg' : 'kg'
             };
         }
 
-        // 2. Calculs spécifiques
+        // 2. Ratios technico-économiques
         const feed = parseFloat(feedConsumed.replace(',', '.'));
         const weight = parseFloat(weightGain.replace(',', '.'));
         const eggs = parseInt(eggsProduced, 10);
@@ -131,126 +156,192 @@ export default function CalculatorForm() {
 
         let calcResults: any = { uniformity: uniformityResult };
 
-        const feedEst = hasFlockSize ? (totalFlock * (type === 'poule_pondeuse' ? 0.12 : type === 'porc' ? 2.5 : 3.5)) : null;
-        const waterEst = hasFlockSize ? (totalFlock * (type === 'porc' ? 10 : 7)) : null;
-        const eggEst = hasFlockSize ? Math.round(totalFlock * 0.85) : null;
-
         if (type === 'poulet_chair') {
+            // Normes Poulet : ~140g aliment/sujet/j en finition, ratio eau/aliment de 1.9
+            const feedEstDaily = hasFlockSize ? Math.round(totalFlock * 0.14) : null;
+            const waterEstDaily = hasFlockSize ? Math.round(totalFlock * 0.26) : null;
+            const icValue = (!isNaN(feed) && !isNaN(weight) && weight > 0) ? (feed / weight).toFixed(2) : undefined;
+
             calcResults = {
                 ...calcResults,
                 title: 'Bilan Poulets de Chair',
-                feedEstimate: feedEst ? `${feedEst.toLocaleString('fr-FR')} kg` : 'N/A',
-                waterEstimate: waterEst ? `${waterEst.toLocaleString('fr-FR')} L / jour` : 'N/A',
-                ic: (!isNaN(feed) && !isNaN(weight) && weight > 0) ? (feed / weight).toFixed(2) : undefined,
-                interpretation: 'L\'uniformité est calculée sur la base de vos pesées. Un bon IC se situe entre 1.5 et 1.8 pour les poulets.',
+                animalType: 'poulet_chair',
+                feedEstimate: feedEstDaily ? `${feedEstDaily.toLocaleString('fr-FR')} kg / jour` : 'N/A',
+                waterEstimate: waterEstDaily ? `${waterEstDaily.toLocaleString('fr-FR')} L / jour` : 'N/A',
+                ic: icValue,
+                benchmarks: {
+                    icTarget: '1.50 - 1.70',
+                    uniformityTarget: '> 80%',
+                    waterFeedRatio: '1.8 - 2.0 L/kg'
+                }
             };
         } else if (type === 'poule_pondeuse') {
+            // Normes Pondeuse : ~115g aliment/sujet/j, ~230 ml d'eau/sujet/j
+            const feedEstDaily = hasFlockSize ? Math.round(totalFlock * 0.115) : null;
+            const waterEstDaily = hasFlockSize ? Math.round(totalFlock * 0.23) : null;
+            const layingRate = (!isNaN(eggs) && hasFlockSize) ? ((eggs / totalFlock) * 100).toFixed(1) : undefined;
+
             calcResults = {
                 ...calcResults,
                 title: 'Bilan Poules Pondeuses',
-                feedEstimate: feedEst ? `${feedEst.toLocaleString('fr-FR')} kg / jour` : 'N/A',
-                eggEstimate: eggEst ? `${eggEst.toLocaleString('fr-FR')} œufs / jour` : 'N/A',
-                layingRate: (!isNaN(eggs) && hasFlockSize) ? ((eggs / totalFlock) * 100).toFixed(1) : undefined,
-                interpretation: 'Le taux de ponte est calculé sur la taille totale du lot. L\'uniformité des poulettes est vitale avant l\'entrée en ponte.',
+                animalType: 'poule_pondeuse',
+                feedEstimate: feedEstDaily ? `${feedEstDaily.toLocaleString('fr-FR')} kg / jour` : 'N/A',
+                waterEstimate: waterEstDaily ? `${waterEstDaily.toLocaleString('fr-FR')} L / jour` : 'N/A',
+                eggEstimate: eggs ? `${eggs.toLocaleString('fr-FR')} œufs / jour` : `${Math.round((totalFlock || 0) * 0.85)} œufs / jour (est. 85%)`,
+                layingRate,
+                benchmarks: {
+                    peakLayingTarget: '90 - 94%',
+                    uniformityTarget: '> 85%',
+                    dailyFeedPerHen: '110 - 120 g'
+                }
             };
         } else {
+            // Normes Porcs : ~2.5 kg aliment/j en engraissement, ~8-10 L d'eau/j
+            const feedEstDaily = hasFlockSize ? Math.round(totalFlock * 2.5) : null;
+            const waterEstDaily = hasFlockSize ? Math.round(totalFlock * 9) : null;
+            const icValue = (!isNaN(feed) && !isNaN(weight) && weight > 0) ? (feed / weight).toFixed(2) : undefined;
+            const gmqValue = (!isNaN(weight) && !isNaN(duration) && duration > 0 && hasFlockSize)
+                ? (((weight / totalFlock) * 1000) / duration).toFixed(0)
+                : undefined;
+
             calcResults = {
                 ...calcResults,
                 title: 'Bilan Porcs (Engraissement)',
-                feedEstimate: feedEst ? `${feedEst.toLocaleString('fr-FR')} kg / jour` : 'N/A',
-                waterEstimate: waterEst ? `${waterEst.toLocaleString('fr-FR')} L / jour` : 'N/A',
-                ic: (!isNaN(feed) && !isNaN(weight) && weight > 0) ? (feed / weight).toFixed(2) : undefined,
-                gmq: (!isNaN(weight) && !isNaN(duration) && duration > 0) ? ((weight * 1000) / duration).toFixed(0) : undefined,
-                interpretation: 'Le GMQ cible est de 750g à 850g/jour en engraissement. Un IC autour de 2.6 à 2.8 est optimal.',
+                animalType: 'porc',
+                feedEstimate: feedEstDaily ? `${feedEstDaily.toLocaleString('fr-FR')} kg / jour` : 'N/A',
+                waterEstimate: waterEstDaily ? `${waterEstDaily.toLocaleString('fr-FR')} L / jour` : 'N/A',
+                ic: icValue,
+                gmq: gmqValue,
+                benchmarks: {
+                    gmqTarget: '750 - 850 g/j',
+                    icTarget: '2.60 - 2.85',
+                    waterIntake: '7 - 10 L/porc/j'
+                }
             };
         }
 
-        saveTempCalculation({ animalType: type, headCount: flockSize, results: calcResults });
+        // Sauvegarde asynchrone sécurisée
+        await saveTempCalculation({ animalType: type, headCount: flockSize, results: calcResults });
         router.push('/calculator/result');
     };
 
     return (
         <SafeAreaView edges={["top", "bottom"]} className={`flex-1 ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-                <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }} keyboardShouldPersistTaps="handled">
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+                <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20 }} keyboardShouldPersistTaps="handled">
                     
-                    {/* Header avec Retour et Bouton Réinitialiser */}
-                    <View className="flex-row items-center justify-between mb-8">
-                        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center" hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}>
-                            <Feather name="arrow-left" size={20} color={isDark ? '#34d399' : '#059669'} />
-                            <Text className="text-emerald-600 dark:text-emerald-400 font-semibold ml-2">Retour</Text>
+                    {/* Header */}
+                    <View className="flex-row items-center justify-between mb-6">
+                        <TouchableOpacity
+                            onPress={() => router.back()}
+                            className="flex-row items-center px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-800"
+                        >
+                            <Feather name="arrow-left" size={18} color={isDark ? '#34d399' : '#059669'} />
+                            <Text className="text-emerald-700 dark:text-emerald-400 font-semibold ml-2 text-sm">Changer de filière</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
-                            onPress={handleResetAll} 
-                            className="flex-row items-center bg-gray-200 dark:bg-gray-800 px-3 py-2 rounded-lg"
+                        <TouchableOpacity
+                            onPress={handleResetAll}
+                            className="flex-row items-center px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40"
                         >
-                            <Feather name="trash-2" size={16} color={isDark ? '#f87171' : '#ef4444'} />
-                            <Text className="text-red-500 dark:text-red-400 text-sm font-semibold ml-2">Vider</Text>
+                            <Feather name="trash-2" size={16} color="#EF4444" />
+                            <Text className="text-red-600 dark:text-red-400 text-xs font-semibold ml-1.5">Effacer</Text>
                         </TouchableOpacity>
                     </View>
 
-                    <Text className={`text-2xl font-bold mb-6 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                        Paramètres du lot
+                    <Text className={`text-2xl font-extrabold mb-1 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                        Paramètres de la Bande
+                    </Text>
+                    <Text className={`text-xs mb-6 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                        Saisissez les données mesurées dans vos bâtiments pour obtenir une projection zootechnique certifiée.
                     </Text>
 
-                    {/* Taille du lot */}
-                    <View className={`p-5 rounded-2xl shadow-sm mb-6 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
-                        <Text className={`font-bold mb-2 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>Taille totale du lot</Text>
-                        <Text className={`text-xs mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Nécessaire pour estimer l'eau et l'aliment globaux.</Text>
+                    {/* Bloc 1 : Effectif */}
+                    <View className={`p-5 rounded-3xl mb-5 border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
+                        <View className="flex-row items-center justify-between mb-2">
+                            <Text className={`font-bold text-base ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                                1. Effectif du bâtiment
+                            </Text>
+                            <Feather name="users" size={18} color={isDark ? '#9CA3AF' : '#6B7280'} />
+                        </View>
+                        <Text className={`text-xs mb-3 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                            Nombre total de sujets présents. Permet de calibrer le cubage d'eau et les silos d'aliment.
+                        </Text>
                         <TextInput
-                            className={`border rounded-xl p-4 text-base ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`}
-                            keyboardType="numeric" 
-                            placeholder="Ex: 5000"
-                            placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
-                            value={flockSize} 
+                            className={`border rounded-2xl p-4 text-base font-semibold ${
+                                isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                            }`}
+                            keyboardType="numeric"
+                            placeholder="Ex: 1000"
+                            placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                            value={flockSize}
                             onChangeText={setFlockSize}
                         />
                     </View>
 
-                    {/* Saisie ergonomique des pesées */}
-                    <View className={`p-5 rounded-2xl shadow-sm mb-6 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
-                        <View className="flex-row justify-between items-center mb-2">
-                            <Text className={`font-bold ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>Échantillon de pesée (kg)</Text>
-                            <Text className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                                {weightsList.length} sujet(s) pesé(s)
+                    {/* Bloc 2 : Échantillonnage des pesées */}
+                    <View className={`p-5 rounded-3xl mb-5 border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
+                        <View className="flex-row items-center justify-between mb-1">
+                            <Text className={`font-bold text-base ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                                2. Échantillon de pesée ({type === 'porc' ? 'kg' : 'kg'})
                             </Text>
+                            <Feather name="target" size={18} color="#059669" />
                         </View>
-                        <Text className={`text-xs mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Entrez le poids d'un sujet et appuyez sur "+" pour l'ajouter au calcul d'uniformité.</Text>
-                        
-                        <View className="flex-row items-center mb-4 space-x-2">
+                        <Text className={`text-xs mb-3 leading-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                            L'uniformité reflète le % d'animaux situés dans une fourchette de ±10% autour de la moyenne.
+                        </Text>
+
+                        {/* Barre d'ajout */}
+                        <View className="flex-row items-center mb-3">
                             <TextInput
-                                className={`flex-1 border rounded-xl p-3 text-base ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`}
-                                keyboardType="numeric" 
-                                placeholder="Poids (ex: 1.25)"
-                                placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
-                                value={currentWeight} 
+                                className={`flex-1 border rounded-2xl p-3.5 text-base font-semibold mr-2 ${
+                                    isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                }`}
+                                keyboardType="numeric"
+                                placeholder={type === 'porc' ? "Ex: 108" : "Ex: 1.85"}
+                                placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                                value={currentWeight}
                                 onChangeText={setCurrentWeight}
                                 onSubmitEditing={handleAddWeight}
-                                blurOnSubmit={false} 
                             />
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 onPress={handleAddWeight}
-                                className="w-12 h-12 ml-2 bg-emerald-600 rounded-xl items-center justify-center"
+                                className="h-14 px-5 bg-emerald-600 rounded-2xl items-center justify-center shadow-sm"
                             >
-                                <Feather name="plus" size={24} color="white" />
+                                <Feather name="plus" size={22} color="#FFF" />
                             </TouchableOpacity>
                         </View>
 
+                        {/* Aperçu direct de l'uniformité */}
+                        {quickStats && (
+                            <View className="p-3 mb-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 flex-row justify-between items-center">
+                                <Text className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                                    Échantillon : <Text className="font-bold">{quickStats.count} pesées</Text>
+                                </Text>
+                                <Text className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                                    Poids moy. : <Text className="font-bold">{quickStats.average} kg</Text>
+                                </Text>
+                                <Text className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                    {quickStats.uniformity}%
+                                </Text>
+                            </View>
+                        )}
+
+                        {/* Liste des poids */}
                         {weightsList.length > 0 && (
-                            <View className="flex-row flex-wrap mt-2">
-                                {weightsList.map((weight, index) => (
-                                    <View 
-                                        key={index} 
-                                        className={`flex-row items-center rounded-full px-3 py-1 mr-2 mb-2 border ${
+                            <View className="flex-row flex-wrap gap-2 pt-1">
+                                {weightsList.map((weight, idx) => (
+                                    <View
+                                        key={idx}
+                                        className={`flex-row items-center px-3 py-1.5 rounded-full border ${
                                             isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-100 border-gray-200'
                                         }`}
                                     >
-                                        <Text className={`text-sm mr-2 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>
-                                            {weight}
+                                        <Text className={`text-xs font-bold mr-1.5 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
+                                            {weight} kg
                                         </Text>
-                                        <TouchableOpacity onPress={() => handleRemoveWeight(index)} hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-                                            <Feather name="x-circle" size={16} color={isDark ? '#f87171' : '#ef4444'} />
+                                        <TouchableOpacity onPress={() => handleRemoveWeight(idx)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                                            <Feather name="x" size={14} color="#EF4444" />
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -258,60 +349,96 @@ export default function CalculatorForm() {
                         )}
                     </View>
 
-                    {/* Autres performances */}
-                    <View className={`p-5 rounded-2xl shadow-sm mb-8 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
-                        <Text className={`font-bold mb-4 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>Indicateurs de Performance</Text>
-                        
+                    {/* Bloc 3 : Performances de consommation et production */}
+                    <View className={`p-5 rounded-3xl mb-8 border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100 shadow-sm'}`}>
+                        <Text className={`font-bold text-base mb-1 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                            3. Consommations & Indices de croissance
+                        </Text>
+                        <Text className={`text-xs mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                            Données cumulées sur la période ou le lot complet.
+                        </Text>
+
                         {type !== 'poule_pondeuse' && (
-                            <View className="flex-row mb-4">
-                                <View className="flex-1 pr-2">
-                                    <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Aliment cumulé (kg)</Text>
+                            <View className="gap-y-4 mb-3">
+                                <View>
+                                    <Text className={`text-xs font-semibold mb-1.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                        Aliment total distribué sur le lot (kg)
+                                    </Text>
                                     <TextInput
-                                        className={`border rounded-xl p-3 ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
-                                        keyboardType="numeric" placeholder="Ex: 450" placeholderTextColor="#9ca3af"
-                                        value={feedConsumed} onChangeText={setFeedConsumed}
+                                        className={`border rounded-2xl p-3.5 text-base ${
+                                            isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                        }`}
+                                        keyboardType="numeric"
+                                        placeholder="Ex: 1550"
+                                        placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                                        value={feedConsumed}
+                                        onChangeText={setFeedConsumed}
                                     />
                                 </View>
-                                <View className="flex-1 pl-2">
-                                    <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Prise de poids globale (kg)</Text>
+                                <View>
+                                    <Text className={`text-xs font-semibold mb-1.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                        Gain de poids total produit par le lot (kg)
+                                    </Text>
                                     <TextInput
-                                        className={`border rounded-xl p-3 ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
-                                        keyboardType="numeric" placeholder="Ex: 280" placeholderTextColor="#9ca3af"
-                                        value={weightGain} onChangeText={setWeightGain}
+                                        className={`border rounded-2xl p-3.5 text-base ${
+                                            isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                        }`}
+                                        keyboardType="numeric"
+                                        placeholder="Ex: 910"
+                                        placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                                        value={weightGain}
+                                        onChangeText={setWeightGain}
                                     />
                                 </View>
                             </View>
                         )}
 
                         {type === 'porc' && (
-                            <View className="mb-4">
-                                <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Durée d'engraissement (jours)</Text>
+                            <View className="mt-2">
+                                <Text className={`text-xs font-semibold mb-1.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                    Durée de la période d'engraissement (jours)
+                                </Text>
                                 <TextInput
-                                    className={`border rounded-xl p-3 ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
-                                    keyboardType="numeric" placeholder="Ex: 90" placeholderTextColor="#9ca3af"
-                                    value={days} onChangeText={setDays}
+                                    className={`border rounded-2xl p-3.5 text-base ${
+                                        isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                    }`}
+                                    keyboardType="numeric"
+                                    placeholder="Ex: 95"
+                                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                                    value={days}
+                                    onChangeText={setDays}
                                 />
                             </View>
                         )}
 
                         {type === 'poule_pondeuse' && (
-                            <View className="mb-4">
-                                <Text className={`text-xs mb-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Œufs pondus (jour J)</Text>
+                            <View className="mt-2">
+                                <Text className={`text-xs font-semibold mb-1.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                    Nombre total d'œufs ramassés (sur 24h)
+                                </Text>
                                 <TextInput
-                                    className={`border rounded-xl p-3 ${isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
-                                    keyboardType="numeric" placeholder="Ex: 4500" placeholderTextColor="#9ca3af"
-                                    value={eggsProduced} onChangeText={setEggsProduced}
+                                    className={`border rounded-2xl p-3.5 text-base ${
+                                        isDark ? 'bg-gray-900 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                    }`}
+                                    keyboardType="numeric"
+                                    placeholder="Ex: 870"
+                                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                                    value={eggsProduced}
+                                    onChangeText={setEggsProduced}
                                 />
                             </View>
                         )}
                     </View>
 
+                    {/* Bouton de calcul */}
                     <TouchableOpacity
                         onPress={handleCalculate}
-                        disabled={!flockSize && weightsList.length === 0}
-                        className={`rounded-xl py-4 items-center mb-6 ${(!flockSize && weightsList.length === 0) ? 'bg-gray-300 dark:bg-gray-700' : 'bg-emerald-600'}`}
+                        activeOpacity={0.8}
+                        className="rounded-2xl py-4 bg-emerald-600 items-center justify-center shadow-md mb-8"
                     >
-                        <Text className={`font-bold text-lg ${(!flockSize && weightsList.length === 0) ? 'text-gray-500' : 'text-white'}`}>Générer le rapport</Text>
+                        <Text className="font-bold text-base text-white">
+                            Générer l'Analyse Technico-Économique
+                        </Text>
                     </TouchableOpacity>
                 </ScrollView>
             </KeyboardAvoidingView>

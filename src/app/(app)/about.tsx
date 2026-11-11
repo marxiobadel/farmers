@@ -4,6 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import {
+    Alert,
     Linking,
     ScrollView,
     Text,
@@ -36,14 +37,37 @@ const AboutScreen = () => {
     // Numéro de version (idéalement à récupérer depuis app.json ou package.json via expo-constants)
 
     const handleOpenLink = async (url: string) => {
-        const supported = await Linking.canOpenURL(url);
-        if (supported) {
-            await Linking.openURL(url);
+        if (!url || url === '#') {
+            Alert.alert("Information", "Ce lien sera disponible prochainement.");
+            return;
+        }
+        try {
+            const supported = await Linking.canOpenURL(url);
+            if (supported) {
+                await Linking.openURL(url);
+            } else {
+                Alert.alert("Erreur", "Impossible d'ouvrir ce lien.");
+            }
+        } catch {
+            Alert.alert("Erreur", "Une erreur inattendue est survenue.");
         }
     };
 
-    const handleEmailSupport = () => {
-        Linking.openURL(`mailto:marxiobadel@gmail.com?subject=Support ${APP_NAME} App`);
+    const handleEmailSupport = async () => {
+        const emailUrl = `mailto:marxiobadel@gmail.com?subject=Support%20${encodeURIComponent(APP_NAME)}`;
+        try {
+            const canOpen = await Linking.canOpenURL(emailUrl);
+            if (canOpen) {
+                await Linking.openURL(emailUrl);
+            } else {
+                Alert.alert(
+                    "Client de messagerie introuvable",
+                    "Veuillez contacter le support directement à l'adresse : marxiobadel@gmail.com"
+                );
+            }
+        } catch {
+            Alert.alert("Erreur", "Impossible d'ouvrir l'application de messagerie.");
+        }
     };
 
     return (
@@ -53,8 +77,8 @@ const AboutScreen = () => {
         >
             {/* Header */}
             <View className={`px-6 py-4 flex-row items-center justify-between bg-transparent z-10`}>
-                <TouchableOpacity 
-                    onPress={() => router.back()} 
+                <TouchableOpacity
+                    onPress={() => router.back()}
                     className={`w-10 h-10 items-center justify-center rounded-full ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}
                 >
                     <Feather name="arrow-left" size={20} color={isDark ? '#FFF' : '#111827'} />
@@ -65,8 +89,8 @@ const AboutScreen = () => {
                 <View className="w-10" />
             </View>
 
-            <ScrollView 
-                className="flex-1 px-4" 
+            <ScrollView
+                className="flex-1 px-4"
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
             >
@@ -87,8 +111,8 @@ const AboutScreen = () => {
                 {/* Section Description */}
                 <View className={`p-5 rounded-2xl mb-6 shadow-sm ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
                     <Text className={`text-base leading-6 text-center ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                        {APP_NAME} est la solution moderne de gestion agricole conçue pour accompagner les éleveurs. 
-                        Optimisez le suivi de vos bandes (volaille, porcherie), gérez vos bâtiments et analysez 
+                        {APP_NAME} est la solution moderne de gestion agricole conçue pour accompagner les éleveurs.
+                        Optimisez le suivi de vos bandes (volaille, porcherie), gérez vos bâtiments et analysez
                         vos performances pour maximiser la rentabilité de vos exploitations sur le marché africain.
                     </Text>
                 </View>
@@ -99,24 +123,24 @@ const AboutScreen = () => {
                         Ressources & Support
                     </Text>
                     <View className={`px-4 rounded-2xl shadow-sm ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
-                        <AboutLinkItem 
-                            icon="globe" 
-                            title="Site Web Officiel" 
+                        <AboutLinkItem
+                            icon="globe"
+                            title="Site Web Officiel"
                             isDark={isDark}
-                            onPress={() => handleOpenLink('#')} 
+                            onPress={() => handleOpenLink('#')}
                         />
-                        <AboutLinkItem 
-                            icon="mail" 
-                            title="Contacter le support" 
+                        <AboutLinkItem
+                            icon="mail"
+                            title="Contacter le support"
                             isDark={isDark}
-                            onPress={handleEmailSupport} 
+                            onPress={handleEmailSupport}
                         />
-                        <AboutLinkItem 
-                            icon="book-open" 
-                            title="Guide d'utilisation" 
+                        <AboutLinkItem
+                            icon="book-open"
+                            title="Guide d'utilisation"
                             isDark={isDark}
                             isLast={true}
-                            onPress={() => handleOpenLink('#')} 
+                            onPress={() => handleOpenLink('#')}
                         />
                     </View>
                 </View>
@@ -127,18 +151,18 @@ const AboutScreen = () => {
                         Légal
                     </Text>
                     <View className={`px-4 rounded-2xl shadow-sm ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
-                        <AboutLinkItem 
-                            icon="file-text" 
-                            title="Conditions d'utilisation" 
+                        <AboutLinkItem
+                            icon="file-text"
+                            title="Conditions d'utilisation"
                             isDark={isDark}
-                            onPress={() => handleOpenLink('#')} 
+                            onPress={() => handleOpenLink('#')}
                         />
-                        <AboutLinkItem 
-                            icon="shield" 
-                            title="Politique de confidentialité" 
+                        <AboutLinkItem
+                            icon="shield"
+                            title="Politique de confidentialité"
                             isDark={isDark}
                             isLast={true}
-                            onPress={() => handleOpenLink('#')} 
+                            onPress={() => handleOpenLink('#')}
                         />
                     </View>
                 </View>
